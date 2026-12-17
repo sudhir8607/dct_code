@@ -12,14 +12,36 @@
     <a class="nav" routerLink="/dashboard" routerLinkActive="active">▦　Dashboard</a>
 
     <div class="navtitle">BUSINESS MODULES</div>
-    <a
-      class="nav"
-      *ngFor="let m of modules"
-      [routerLink]="['/m', m.key]"
-      routerLinkActive="active"
-    >
-      {{ m.label }}
-    </a>
+
+    <button type="button" class="nav-group-btn" [class.open]="openGroup === 'master'" (click)="toggleGroup('master')">
+      <span>Master</span>
+      <span class="chev">{{ openGroup === 'master' ? '⌄' : '‹' }}</span>
+    </button>
+    <div class="nav-group-items" *ngIf="openGroup === 'master'">
+      <a class="nav sub-nav" *ngFor="let m of masterModules" [routerLink]="['/m', m.key]" routerLinkActive="active">
+        {{ m.label }}
+      </a>
+    </div>
+
+    <button type="button" class="nav-group-btn" [class.open]="openGroup === 'call_center'" (click)="toggleGroup('call_center')">
+      <span>Call Center</span>
+      <span class="chev">{{ openGroup === 'call_center' ? '⌄' : '‹' }}</span>
+    </button>
+    <div class="nav-group-items" *ngIf="openGroup === 'call_center'">
+      <a class="nav sub-nav" *ngFor="let m of callCenterModules" [routerLink]="['/m', m.key]" routerLinkActive="active">
+        {{ m.label }}
+      </a>
+    </div>
+
+    <button type="button" class="nav-group-btn" [class.open]="openGroup === 'inventory'" (click)="toggleGroup('inventory')">
+      <span>Inventory</span>
+      <span class="chev">{{ openGroup === 'inventory' ? '⌄' : '‹' }}</span>
+    </button>
+    <div class="nav-group-items" *ngIf="openGroup === 'inventory'">
+      <a class="nav sub-nav" *ngFor="let m of inventoryModules" [routerLink]="['/m', m.key]" routerLinkActive="active">
+        {{ m.label }}
+      </a>
+    </div>
 
     <div class="sidefoot">
       Standalone deployment<br>

@@ -1,0 +1,190 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="title-row">
+        <span class="title-icon">MYI</span>
+        <div>
+          <h2>My Warehouse Inventory</h2>
+          <p class="subtitle">My Inventory Stock &amp; Status Overview</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button type="button" class="btn-primary" (click)="openCreateModal()">+ New Item</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="filter-field">
+      <label>Part Code</label>
+      <input type="text" [(ngModel)]="filterPartCode" (keyup.enter)="onSearch()" placeholder="Part Code" />
+    </div>
+    <div class="filter-field">
+      <label>Serial Number</label>
+      <input type="text" [(ngModel)]="filterSerialNumber" (keyup.enter)="onSearch()" placeholder="Serial Number" />
+    </div>
+    <div class="filter-field">
+      <label>Description</label>
+      <input type="text" [(ngModel)]="filterDescription" (keyup.enter)="onSearch()" placeholder="Description" />
+    </div>
+    <div class="filter-field">
+      <label>Status</label>
+      <select [(ngModel)]="filterStatus">
+        <option value="">--Select--</option>
+        @for (s of statusOptions; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="button" class="btn-primary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-secondary" (click)="onReset()">Reset</button>
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="alert alert-error">{{ error }}</div>
+  }
+  @if (success) {
+    <div class="alert alert-success">{{ success }}</div>
+  }
+
+  <div class="table-wrapper">
+    @if (loading) {
+      <div class="loading-state">Loading my inventory...</div>
+    } @else if (rows.length === 0) {
+      <div class="empty-state">No inventory records found.</div>
+    } @else {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>Part Code</th>
+            <th>Description</th>
+            <th>Type</th>
+            <th>Total Qty On Hand</th>
+            <th>Total Ok Qty</th>
+            <th>Total Faulty Qty</th>
+            <th>Total Scrap Qty</th>
+            <th>Total Reject Qty</th>
+            <th>Total Cust. Inv Qty</th>
+            <th>Total BER Qty</th>
+            <th>Serial Number</th>
+            <th>Customer Inventory</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.id; let i = $index) {
+            <tr>
+              <td>{{ (page - 1) * limit + i + 1 }}</td>
+              <td>{{ row.part_code }}</td>
+              <td>{{ row.description }}</td>
+              <td>{{ row.type || '-' }}</td>
+              <td>{{ row.total_qty_on_hand ?? 0 }}</td>
+              <td>{{ row.total_ok_qty ?? 0 }}</td>
+              <td>{{ row.total_faulty_qty ?? 0 }}</td>
+              <td>{{ row.total_scrap_qty ?? 0 }}</td>
+              <td>{{ row.total_reject_qty ?? 0 }}</td>
+              <td>{{ row.total_customer_inventory_qty ?? 0 }}</td>
+              <td>{{ row.total_ber_qty ?? 0 }}</td>
+              <td>{{ row.serial_number || '-' }}</td>
+              <td>{{ row.customer_inventory || '-' }}</td>
+              <td>{{ row.status || 'Ok' }}</td>
+              <td>
+                <button type="button" class="btn-link" (click)="openEditModal(row)">Edit</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+@if (showModal) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-dialog" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ editingId ? 'Edit My Inventory' : 'New My Inventory' }}</h3>
+        <button type="button" class="close-btn" (click)="closeModal()">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Part Code *</label>
+            <input type="text" [(ngModel)]="form.part_code" placeholder="Enter part code" />
+          </div>
+          <div class="form-group">
+            <label>Type</label>
+            <input type="text" [(ngModel)]="form.type" placeholder="Enter type" />
+          </div>
+          <div class="form-group full-width">
+            <label>Description *</label>
+            <input type="text" [(ngModel)]="form.description" placeholder="Enter description" />
+          </div>
+          <div class="form-group">
+            <label>Serial Number</label>
+            <input type="text" [(ngModel)]="form.serial_number" placeholder="Enter serial number" />
+          </div>
+          <div class="form-group">
+            <label>Customer Inventory</label>
+            <input type="text" [(ngModel)]="form.customer_inventory" placeholder="Enter customer inventory" />
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select [(ngModel)]="form.status">
+              @for (s of statusOptions; track s) {
+                <option [value]="s">{{ s }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Total Qty On Hand</label>
+            <input type="number" [(ngModel)]="form.total_qty_on_hand" />
+          </div>
+          <div class="form-group">
+            <label>Total Ok Qty</label>
+            <input type="number" [(ngModel)]="form.total_ok_qty" />
+          </div>
+          <div class="form-group">
+            <label>Total Faulty Qty</label>
+            <input type="number" [(ngModel)]="form.total_faulty_qty" />
+          </div>
+          <div class="form-group">
+            <label>Total Scrap Qty</label>
+            <input type="number" [(ngModel)]="form.total_scrap_qty" />
+          </div>
+          <div class="form-group">
+            <label>Total Reject Qty</label>
+            <input type="number" [(ngModel)]="form.total_reject_qty" />
+          </div>
+          <div class="form-group">
+            <label>Total Cust. Inv Qty</label>
+            <input type="number" [(ngModel)]="form.total_customer_inventory_qty" />
+          </div>
+          <div class="form-group">
+            <label>Total BER Qty</label>
+            <input type="number" [(ngModel)]="form.total_ber_qty" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="closeModal()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="saving" (click)="saveRecord()">
+          {{ saving ? 'Saving...' : (editingId ? 'Update' : 'Save') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

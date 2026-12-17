@@ -438,6 +438,76 @@ export const MODULES_REGISTRY: ModuleDef[] = [
     label: 'SSA',
     fields: [],
   },
+  {
+    key: 'vendor_service_appointments',
+    label: 'Vendor Service Appointments',
+    fields: [],
+  },
+  {
+    key: 'customer_inventory',
+    label: 'Customer Inventory',
+    fields: [],
+  },
+  {
+    key: 'inventory_mgmt_planning',
+    label: 'Inventory Mgmt & Planning',
+    fields: [],
+  },
+  {
+    key: 'msl_request',
+    label: 'MSL Request',
+    fields: [],
+  },
+  {
+    key: 'manage_inventories',
+    label: 'Manage Inventories',
+    fields: [],
+  },
+  {
+    key: 'my_inventory',
+    label: 'My Inventory',
+    fields: [],
+  },
+  {
+    key: 'partcode_change_request',
+    label: 'Partcode Change Request',
+    fields: [],
+  },
+  {
+    key: 'product_request',
+    label: 'Product Request',
+    fields: [],
+  },
+  {
+    key: 'product_return',
+    label: 'Product Return',
+    fields: [],
+  },
+  {
+    key: 'product_transfer',
+    label: 'Product Transfer',
+    fields: [],
+  },
+  {
+    key: 'repair_engineer',
+    label: 'Repair Engineer',
+    fields: [],
+  },
+  {
+    key: 'service_order',
+    label: 'Service Order',
+    fields: [],
+  },
+  {
+    key: 'service_order_return',
+    label: 'Service Order Return',
+    fields: [],
+  },
+  {
+    key: 'warehouse',
+    label: 'Warehouse',
+    fields: [],
+  },
 ];
 
 export function findModule(key: string): ModuleDef | undefined {

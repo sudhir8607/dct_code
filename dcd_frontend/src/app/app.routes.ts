@@ -24,6 +24,24 @@ import { WccWorkspaceComponent } from './features/wcc/wcc-workspace.component';
 import { WorkflowWorkspaceComponent } from './features/workflow/workflow-workspace.component';
 import { ZoneWorkspaceComponent } from './features/zone/zone-workspace.component';
 import { QueryBrowserWorkspaceComponent } from './features/query-browser/query-browser-workspace.component';
+import { CasesWorkspaceComponent } from './features/cases/cases-workspace.component';
+import { OpportunitiesWorkspaceComponent } from './features/opportunities/opportunities-workspace.component';
+import { QuotesWorkspaceComponent } from './features/quotes/quotes-workspace.component';
+import { ServiceAppointmentsWorkspaceComponent } from './features/service-appointments/service-appointments-workspace.component';
+import { VendorServiceAppointmentsWorkspaceComponent } from './features/vendor-service-appointments/vendor-service-appointments-workspace.component';
+import { CustomerInventoryWorkspaceComponent } from './features/customer-inventory/customer-inventory-workspace.component';
+import { InventoryMgmtPlanningWorkspaceComponent } from './features/inventory-mgmt-planning/inventory-mgmt-planning-workspace.component';
+import { MslRequestWorkspaceComponent } from './features/msl-request/msl-request-workspace.component';
+import { ManageInventoriesWorkspaceComponent } from './features/manage-inventories/manage-inventories-workspace.component';
+import { MyInventoryWorkspaceComponent } from './features/my-inventory/my-inventory-workspace.component';
+import { PartcodeChangeRequestWorkspaceComponent } from './features/partcode-change-request/partcode-change-request-workspace.component';
+import { ProductRequestWorkspaceComponent } from './features/product-request/product-request-workspace.component';
+import { ProductReturnWorkspaceComponent } from './features/product-return/product-return-workspace.component';
+import { ProductTransferWorkspaceComponent } from './features/product-transfer/product-transfer-workspace.component';
+import { RepairEngineerWorkspaceComponent } from './features/repair-engineer/repair-engineer-workspace.component';
+import { ServiceOrderWorkspaceComponent } from './features/service-order/service-order-workspace.component';
+import { ServiceOrderReturnWorkspaceComponent } from './features/service-order-return/service-order-return-workspace.component';
+import { WarehouseWorkspaceComponent } from './features/warehouse/warehouse-workspace.component';
 import { CrudWorkspaceComponent } from './shared/components/crud-workspace/crud-workspace.component';
 
 export const routes: Routes = [
@@ -53,6 +71,24 @@ export const routes: Routes = [
   { path: 'm/workflow', component: WorkflowWorkspaceComponent },
   { path: 'm/zone', component: ZoneWorkspaceComponent },
   { path: 'm/query_browser', component: QueryBrowserWorkspaceComponent },
+  { path: 'm/cases', component: CasesWorkspaceComponent },
+  { path: 'm/opportunities', component: OpportunitiesWorkspaceComponent },
+  { path: 'm/quotes', component: QuotesWorkspaceComponent },
+  { path: 'm/service_appointments', component: ServiceAppointmentsWorkspaceComponent },
+  { path: 'm/vendor_service_appointments', component: VendorServiceAppointmentsWorkspaceComponent },
+  { path: 'm/customer_inventory', component: CustomerInventoryWorkspaceComponent },
+  { path: 'm/inventory_mgmt_planning', component: InventoryMgmtPlanningWorkspaceComponent },
+  { path: 'm/msl_request', component: MslRequestWorkspaceComponent },
+  { path: 'm/manage_inventories', component: ManageInventoriesWorkspaceComponent },
+  { path: 'm/my_inventory', component: MyInventoryWorkspaceComponent },
+  { path: 'm/partcode_change_request', component: PartcodeChangeRequestWorkspaceComponent },
+  { path: 'm/product_request', component: ProductRequestWorkspaceComponent },
+  { path: 'm/product_return', component: ProductReturnWorkspaceComponent },
+  { path: 'm/product_transfer', component: ProductTransferWorkspaceComponent },
+  { path: 'm/repair_engineer', component: RepairEngineerWorkspaceComponent },
+  { path: 'm/service_order', component: ServiceOrderWorkspaceComponent },
+  { path: 'm/service_order_return', component: ServiceOrderReturnWorkspaceComponent },
+  { path: 'm/warehouse', component: WarehouseWorkspaceComponent },
   { path: 'm/:entity', component: CrudWorkspaceComponent },
   { path: '**', redirectTo: 'dashboard' },
 ];

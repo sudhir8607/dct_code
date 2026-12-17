@@ -1,0 +1,155 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="icon-badge">CI</div>
+      <div>
+        <h2>Customer Inventory</h2>
+        <p class="subtitle">Customer inventory IN / OUT tracking</p>
+      </div>
+    </div>
+    <div class="header-actions" *ngIf="!editing">
+      <button type="button" class="btn-primary" (click)="openNew()">+ New Entry</button>
+    </div>
+  </div>
+
+  <div class="error-banner" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="!editing">
+    <div class="filter-bar">
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="onSearch()"
+        placeholder="Search Part Code, Serial Number, Customer, Circle, Lot No..."
+        class="filter-input"
+      />
+      <button type="button" class="btn-secondary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-ghost" (click)="onReset()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>Customer</th>
+            <th>Serial Number</th>
+            <th>Part Code</th>
+            <th>Circle</th>
+            <th>Challan No</th>
+            <th>Product State</th>
+            <th>Lot No</th>
+            <th>Warranty Status</th>
+            <th class="actions-col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="10" class="empty-cell">Loading...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="10" class="empty-cell">No customer inventory records found.</td>
+          </tr>
+          <tr *ngFor="let row of rows; let i = index">
+            <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+            <td>{{ row.customer_name }}</td>
+            <td>{{ row.product_serial_number }}</td>
+            <td>{{ row.product_part_code }}</td>
+            <td>{{ row.circle_name || '-' }}</td>
+            <td>{{ row.challan_number || '-' }}</td>
+            <td>{{ row.product_state || '-' }}</td>
+            <td>{{ row.lot_no || '-' }}</td>
+            <td>{{ row.warranty_status || '-' }}</td>
+            <td class="actions-col">
+              <button type="button" class="btn-link" (click)="openEdit(row)">Edit</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </ng-container>
+
+  <form class="form-panel" *ngIf="editing" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ selectedId ? 'Edit Customer Inventory' : 'New Customer Inventory' }}</h3>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Customer Name <span class="req">*</span></label>
+        <input type="text" formControlName="customer_name" placeholder="Customer Name" />
+      </div>
+
+      <div class="form-field">
+        <label>Product Serial Number <span class="req">*</span></label>
+        <input type="text" formControlName="product_serial_number" placeholder="Serial Number" />
+      </div>
+
+      <div class="form-field">
+        <label>Product Part Code <span class="req">*</span></label>
+        <input type="text" formControlName="product_part_code" placeholder="Part Code" />
+      </div>
+
+      <div class="form-field">
+        <label>Product Type</label>
+        <input type="text" formControlName="product_type" placeholder="Product Type" />
+      </div>
+
+      <div class="form-field">
+        <label>Circle Name</label>
+        <input type="text" formControlName="circle_name" placeholder="Circle" />
+      </div>
+
+      <div class="form-field">
+        <label>Challan Number</label>
+        <input type="text" formControlName="challan_number" placeholder="Challan No" />
+      </div>
+
+      <div class="form-field">
+        <label>Challan Date</label>
+        <input type="date" formControlName="challan_date" />
+      </div>
+
+      <div class="form-field">
+        <label>Docket Number</label>
+        <input type="text" formControlName="docket_number" placeholder="Docket No" />
+      </div>
+
+      <div class="form-field">
+        <label>Product State</label>
+        <input type="text" formControlName="product_state" placeholder="Product State" />
+      </div>
+
+      <div class="form-field">
+        <label>Receive Date</label>
+        <input type="date" formControlName="receive_date" />
+      </div>
+
+      <div class="form-field">
+        <label>Lot No</label>
+        <input type="text" formControlName="lot_no" placeholder="Lot No" />
+      </div>
+
+      <div class="form-field">
+        <label>Warranty Status</label>
+        <input type="text" formControlName="warranty_status" placeholder="Warranty Status" />
+      </div>
+    </div>
+
+    <div class="form-field full-width">
+      <label>Remarks</label>
+      <textarea formControlName="remarks" rows="2" placeholder="Optional remarks..."></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</div>

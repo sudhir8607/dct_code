@@ -1,0 +1,157 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="title-row">
+        <span class="title-icon">SOR</span>
+        <div>
+          <h2>Service Order Return</h2>
+          <p class="subtitle">All Service Order Returns</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button type="button" class="btn-primary" (click)="openCreateModal()">+ New Return</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <input
+      type="text"
+      [(ngModel)]="filterSoManualId"
+      (keyup.enter)="onSearch()"
+      placeholder="SO ManualId"
+    />
+    <input
+      type="text"
+      [(ngModel)]="filterSourceLocation"
+      (keyup.enter)="onSearch()"
+      placeholder="Source Location"
+    />
+    <input
+      type="text"
+      [(ngModel)]="filterDestinationLocation"
+      (keyup.enter)="onSearch()"
+      placeholder="Destination Location"
+    />
+    <select [(ngModel)]="filterStatus">
+      <option value="">--Select Status--</option>
+      @for (s of statusOptions; track s) {
+        <option [value]="s">{{ s }}</option>
+      }
+    </select>
+    <button type="button" class="btn-primary" (click)="onSearch()">Search</button>
+    <button type="button" class="btn-secondary" (click)="onReset()">Reset</button>
+  </div>
+
+  @if (error) {
+    <div class="alert alert-error">{{ error }}</div>
+  }
+  @if (success) {
+    <div class="alert alert-success">{{ success }}</div>
+  }
+
+  <div class="table-wrapper">
+    @if (loading) {
+      <div class="loading-state">Loading service order returns...</div>
+    } @else if (rows.length === 0) {
+      <div class="empty-state">Data Not Found</div>
+    } @else {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No.</th>
+            <th>Service Order Return</th>
+            <th>Source Location</th>
+            <th>Destination Location</th>
+            <th>Status</th>
+            <th>Received Quantity</th>
+            <th>Return Quantity</th>
+            <th>Created Date</th>
+            <th>Created By</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.id; let i = $index) {
+            <tr>
+              <td>{{ (page - 1) * limit + i + 1 }}</td>
+              <td>{{ row.service_order_return }}</td>
+              <td>{{ row.source_location }}</td>
+              <td>{{ row.destination_location }}</td>
+              <td>{{ row.status || 'Pending to Received' }}</td>
+              <td>{{ row.received_quantity ?? 0 }}</td>
+              <td>{{ row.return_quantity ?? 0 }}</td>
+              <td>{{ row.created_at ? (row.created_at | date:'dd-MM-yyyy HH:mm:ss') : '-' }}</td>
+              <td>{{ row.created_by || '-' }}</td>
+              <td>
+                <button type="button" class="btn-link" (click)="openEditModal(row)">Edit</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+@if (showModal) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-dialog" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ editingId ? 'Edit Service Order Return' : 'New Service Order Return' }}</h3>
+        <button type="button" class="close-btn" (click)="closeModal()">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Service Order Return *</label>
+            <input type="text" [(ngModel)]="form.service_order_return" placeholder="Enter SO Return ID" />
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select [(ngModel)]="form.status">
+              @for (s of statusOptions; track s) {
+                <option [value]="s">{{ s }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Source Location *</label>
+            <input type="text" [(ngModel)]="form.source_location" placeholder="Enter source location" />
+          </div>
+          <div class="form-group">
+            <label>Destination Location *</label>
+            <input type="text" [(ngModel)]="form.destination_location" placeholder="Enter destination location" />
+          </div>
+          <div class="form-group">
+            <label>Received Quantity</label>
+            <input type="number" [(ngModel)]="form.received_quantity" />
+          </div>
+          <div class="form-group">
+            <label>Return Quantity</label>
+            <input type="number" [(ngModel)]="form.return_quantity" />
+          </div>
+          <div class="form-group full-width">
+            <label>Created By</label>
+            <input type="text" [(ngModel)]="form.created_by" placeholder="Enter user name" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="closeModal()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="saving" (click)="saveRecord()">
+          {{ saving ? 'Saving...' : (editingId ? 'Update' : 'Save') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
