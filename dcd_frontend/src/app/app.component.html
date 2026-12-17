@@ -1,0 +1,43 @@
+<div class="shell">
+  <aside>
+    <div class="brand">
+      <span class="mark">E</span>
+      <div>
+        <b>ENGAGE</b>
+        <small>TELECOM OPERATIONS ERP</small>
+      </div>
+    </div>
+
+    <div class="navtitle">WORKSPACE</div>
+    <a class="nav" routerLink="/dashboard" routerLinkActive="active">▦　Dashboard</a>
+
+    <div class="navtitle">BUSINESS MODULES</div>
+    <a
+      class="nav"
+      *ngFor="let m of modules"
+      [routerLink]="['/m', m.key]"
+      routerLinkActive="active"
+    >
+      {{ m.label }}
+    </a>
+
+    <div class="sidefoot">
+      Standalone deployment<br>
+      Manual transaction processing
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <span class="crumb">ENGAGE / {{ currentLabel }}</span>
+        <h2>{{ currentLabel }}</h2>
+      </div>
+      <div class="user">Development workspace　●</div>
+    </header>
+
+    <section>
+      <router-outlet></router-outlet>
+    </section>
+  </main>
+</div>

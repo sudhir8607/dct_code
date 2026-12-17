@@ -1,0 +1,160 @@
+<div class="header-bar" *ngIf="!editing">
+  <div class="title-block">
+    <h3>Expense Management</h3>
+    <span class="muted">Track employee expense claims, approvals, and disbursements</span>
+  </div>
+  <button type="button" (click)="newRecord()">＋ New Expense</button>
+</div>
+
+<div class="filter-panel" *ngIf="!editing">
+  <div class="filter-grid">
+    <input [(ngModel)]="filters.claim_number" placeholder="Expense ID" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.employee_name" placeholder="Employee" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.employee_code" placeholder="Employee Code" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.purpose" placeholder="Purpose" (keyup.enter)="onSearch()">
+  </div>
+  <div class="filter-grid second-row">
+    <select [(ngModel)]="filters.expense_type">
+      <option value="">Select Type</option>
+      <option *ngFor="let t of expenseTypes" [value]="t">{{ t }}</option>
+    </select>
+    <select [(ngModel)]="filters.status">
+      <option value="">Select Status</option>
+      <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+    </select>
+    <input type="date" [(ngModel)]="filters.document_date" placeholder="Doc Date">
+    <div class="filter-actions">
+      <button class="secondary" type="button" (click)="onSearch()">Search</button>
+      <button class="secondary" type="button" (click)="onReset()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>S.No</th>
+          <th>Claim Number</th>
+          <th>Employee</th>
+          <th>Employee Code</th>
+          <th>Expense Purpose</th>
+          <th>Expense Type</th>
+          <th>Total Expense</th>
+          <th>Amount to Disburse</th>
+          <th>Document Date</th>
+          <th>Purpose</th>
+          <th>Status</th>
+          <th>Created Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+          <td>{{ row.claim_number }}</td>
+          <td>{{ row.employee_name }}</td>
+          <td>{{ row.employee_code }}</td>
+          <td>{{ row.expense_purpose }}</td>
+          <td>{{ row.expense_type }}</td>
+          <td>{{ row.total_expense }}</td>
+          <td>{{ row.amount_to_disburse }}</td>
+          <td>{{ row.document_date ? (row.document_date | date:'dd-MMM-yy') : '' }}</td>
+          <td>{{ row.purpose }}</td>
+          <td>{{ row.status }}</td>
+          <td>{{ row.created_at ? (row.created_at | date:'dd-MMM-yy') : '' }}</td>
+          <td><button class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="13" class="empty">
+            Data Not Found
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Expense</h3>
+      <p class="muted">Enter employee, expense type, amount, and status details.</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Expense Information</div>
+
+    <label>
+      <span>Claim Number</span>
+      <input formControlName="claim_number" type="text" placeholder="Auto-generated if blank">
+    </label>
+
+    <label>
+      <span><em>*</em> Employee</span>
+      <input formControlName="employee_name" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Employee Code</span>
+      <input formControlName="employee_code" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Expense Type</span>
+      <select formControlName="expense_type">
+        <option *ngFor="let t of expenseTypes" [value]="t">{{ t }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Expense Purpose</span>
+      <input formControlName="expense_purpose" type="text">
+    </label>
+
+    <label>
+      <span>Purpose</span>
+      <input formControlName="purpose" type="text">
+    </label>
+
+    <div class="section-bar">Amounts &amp; Approval</div>
+
+    <label>
+      <span>Total Expense</span>
+      <input formControlName="total_expense" type="number">
+    </label>
+
+    <label>
+      <span>Amount to Disburse</span>
+      <input formControlName="amount_to_disburse" type="number">
+    </label>
+
+    <label>
+      <span>Document Date</span>
+      <input formControlName="document_date" type="date">
+    </label>
+
+    <label>
+      <span>Status</span>
+      <select formControlName="status">
+        <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save Expense' }}</button>
+    </div>
+  </form>
+</div>

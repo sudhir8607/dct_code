@@ -1,0 +1,197 @@
+<div class="toolbar">
+  <input [(ngModel)]="search" placeholder="Search accounts" (keyup.enter)="onSearch()">
+  <button class="secondary" (click)="onSearch()">Search</button>
+  <button class="secondary" *ngIf="search" (click)="onReset()">Reset</button>
+  <button (click)="newRecord()">＋ New Account</button>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th *ngFor="let c of columns">{{ c }}</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows">
+          <td *ngFor="let c of columns">{{ display(row, c) }}</td>
+          <td><button class="link" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!rows.length">
+          <td [attr.colspan]="columns.length + 1" class="empty">
+            No accounts found. Create the first account.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Account</h3>
+      <p class="muted">Enter account, billing, and shipping details.</p>
+    </div>
+    <button class="secondary" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Account Information</div>
+
+    <label>
+      <span><em>*</em> Account Name</span>
+      <input formControlName="account_name" type="text">
+    </label>
+    <div class="spacer"></div>
+
+    <label>
+      <span>Parent Account</span>
+      <select formControlName="parent_account_id">
+        <option value="">Search Parent Accounts...</option>
+        <option *ngFor="let p of parentOptions" [value]="p.id">{{ p.account_name }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> SAP Customer No</span>
+      <input formControlName="sap_customer_no" type="text">
+    </label>
+
+    <label>
+      <span>Parent Customer</span>
+      <select formControlName="parent_customer_id">
+        <option value="">Search Parent Customers...</option>
+        <option *ngFor="let p of parentOptions" [value]="p.id">{{ p.account_name }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Category</span>
+      <select formControlName="category">
+        <option value="">--Select--</option>
+        <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Type</span>
+      <select formControlName="type">
+        <option value="">--Select--</option>
+        <option *ngFor="let t of types" [value]="t">{{ t }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Phone</span>
+      <input formControlName="phone" type="tel">
+    </label>
+
+    <label>
+      <span><em>*</em> Email</span>
+      <input formControlName="email_id" type="email">
+    </label>
+
+    <label>
+      <span>Description</span>
+      <textarea formControlName="description" rows="2"></textarea>
+    </label>
+
+    <div class="section-bar">Billing Address</div>
+
+    <label>
+      <span><em>*</em> Address</span>
+      <input formControlName="billing_address" type="text" (input)="onBillingChange()">
+    </label>
+
+    <label>
+      <span>Street</span>
+      <input formControlName="billing_street" type="text" (input)="onBillingChange()">
+    </label>
+
+    <label>
+      <span><em>*</em> City</span>
+      <input formControlName="billing_city" type="text" (input)="onBillingChange()">
+    </label>
+
+    <label>
+      <span><em>*</em> Country</span>
+      <select formControlName="billing_country" (change)="onBillingChange()">
+        <option *ngFor="let c of countries" [value]="c">{{ c }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> State/Province</span>
+      <select formControlName="billing_state" (change)="onBillingChange()">
+        <option value="">--Select--</option>
+        <option *ngFor="let s of states" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Zip/Postal Code</span>
+      <input formControlName="billing_postal_code" type="text" (input)="onBillingChange()">
+    </label>
+
+    <div class="section-bar shipping-head">
+      <span>Shipping Address</span>
+      <label class="checkbox-inline">
+        <input type="checkbox" [checked]="sameAsBilling" (change)="toggleSameAsBilling($any($event.target).checked)">
+        <span>( Same As Billing Address )</span>
+      </label>
+    </div>
+
+    <label>
+      <span>Address</span>
+      <input formControlName="shipping_address" type="text">
+    </label>
+
+    <label>
+      <span>Street</span>
+      <input formControlName="shipping_street" type="text">
+    </label>
+
+    <label>
+      <span>City</span>
+      <input formControlName="shipping_city" type="text">
+    </label>
+
+    <label>
+      <span>Country</span>
+      <select formControlName="shipping_country">
+        <option *ngFor="let c of countries" [value]="c">{{ c }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>State/Province</span>
+      <select formControlName="shipping_state">
+        <option value="">--None--</option>
+        <option *ngFor="let s of states" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Zip/Postal Code</span>
+      <input formControlName="shipping_postal_code" type="text">
+    </label>
+
+    <div class="notice error full-span" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+    <div class="formactions">
+      <button type="button" class="secondary" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+    </div>
+  </form>
+</div>

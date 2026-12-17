@@ -1,0 +1,187 @@
+<div class="header-bar" *ngIf="!editing">
+  <div class="title-block">
+    <h3>Invoice</h3>
+    <span class="muted">Manage vendor invoices, PO details, and approval status</span>
+  </div>
+  <div class="header-actions">
+    <input
+      #fileInput
+      type="file"
+      accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      style="display: none"
+      (change)="onFileSelected($event)"
+    >
+    <button class="secondary" type="button" (click)="fileInput.click()">Invoice Upload</button>
+    <button type="button" (click)="newRecord()">＋ New Invoice</button>
+  </div>
+</div>
+
+<div class="filter-panel" *ngIf="!editing">
+  <div class="filter-grid">
+    <input [(ngModel)]="filters.invoice_number" placeholder="Invoice Number" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.vendor_name" placeholder="Vendor Name" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.vendor_code" placeholder="Vendor Code" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.circle_name" placeholder="Circle Name" (keyup.enter)="onSearch()">
+  </div>
+  <div class="filter-grid second-row">
+    <input [(ngModel)]="filters.po_number" placeholder="PO Number" (keyup.enter)="onSearch()">
+    <input type="date" [(ngModel)]="filters.po_date" placeholder="PO Date">
+    <input [(ngModel)]="filters.vendor_invoice_number" placeholder="Vendor Invoice Number" (keyup.enter)="onSearch()">
+    <input type="date" [(ngModel)]="filters.vendor_invoice_date" placeholder="Vendor Invoice Date">
+  </div>
+  <div class="filter-grid third-row">
+    <select [(ngModel)]="filters.approval_status">
+      <option value="">Select Status</option>
+      <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+    </select>
+    <div class="filter-actions">
+      <button class="secondary" type="button" (click)="onSearch()">Search</button>
+      <button class="secondary" type="button" (click)="onReset()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>S.No</th>
+          <th>Name</th>
+          <th>Vendor Name</th>
+          <th>Vendor Code</th>
+          <th>Circle</th>
+          <th>PO Cost Center</th>
+          <th>PO Number</th>
+          <th>PO Date</th>
+          <th>Vendor Invoice Number</th>
+          <th>Vendor Invoice Date</th>
+          <th>Approval Status</th>
+          <th>Created Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}.</td>
+          <td>{{ row.invoice_number }}</td>
+          <td>{{ row.vendor_name }}</td>
+          <td>{{ row.vendor_code }}</td>
+          <td>{{ row.circle_name }}</td>
+          <td>{{ row.po_cost_center }}</td>
+          <td>{{ row.po_number }}</td>
+          <td>{{ row.po_date ? (row.po_date | date:'dd-MM-yyyy') : '' }}</td>
+          <td>{{ row.vendor_invoice_number }}</td>
+          <td>{{ row.vendor_invoice_date ? (row.vendor_invoice_date | date:'dd-MM-yyyy') : '' }}</td>
+          <td>{{ row.approval_status }}</td>
+          <td>{{ row.created_at ? (row.created_at | date:'dd-MM-yyyy') : '' }}</td>
+          <td><button class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="13" class="empty">
+            No invoices found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Invoice</h3>
+      <p class="muted">Enter vendor, PO, and invoice details.</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Invoice &amp; Vendor Information</div>
+
+    <label>
+      <span>Invoice Number</span>
+      <input formControlName="invoice_number" type="text" placeholder="Auto-generated if blank">
+    </label>
+
+    <label>
+      <span><em>*</em> Vendor Name</span>
+      <input formControlName="vendor_name" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Vendor Code</span>
+      <input formControlName="vendor_code" type="text">
+    </label>
+
+    <label>
+      <span>Circle Name</span>
+      <input formControlName="circle_name" type="text">
+    </label>
+
+    <div class="section-bar">PO &amp; Approval Details</div>
+
+    <label>
+      <span>PO Cost Center</span>
+      <input formControlName="po_cost_center" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> PO Number</span>
+      <input formControlName="po_number" type="text">
+    </label>
+
+    <label>
+      <span>PO Date</span>
+      <input formControlName="po_date" type="date">
+    </label>
+
+    <label>
+      <span>Vendor Invoice Number</span>
+      <input formControlName="vendor_invoice_number" type="text">
+    </label>
+
+    <label>
+      <span>Vendor Invoice Date</span>
+      <input formControlName="vendor_invoice_date" type="date">
+    </label>
+
+    <label>
+      <span>Approval Status</span>
+      <select formControlName="approval_status">
+        <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save Invoice' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Invoice Upload Modal -->
+<div class="modal-backdrop" *ngIf="bulkUploadOpen">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h4>Files</h4>
+      <button class="secondary" type="button" (click)="bulkUploadOpen = false">×</button>
+    </div>
+    <div class="modal-body">
+      <p *ngIf="selectedFileName">Selected file: <strong>{{ selectedFileName }}</strong></p>
+      <p class="muted" *ngIf="!selectedFileName">Please choose an Excel (.xlsx) file to upload.</p>
+    </div>
+    <div class="modal-foot">
+      <button class="secondary" type="button" (click)="bulkUploadOpen = false">Cancel</button>
+      <button type="button" (click)="uploadBulkFile()">Upload</button>
+    </div>
+  </div>
+</div>

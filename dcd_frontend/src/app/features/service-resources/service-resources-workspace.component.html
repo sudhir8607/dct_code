@@ -1,0 +1,111 @@
+<div class="header-bar" *ngIf="!editing">
+  <div class="title-block">
+    <h3>Service Resources</h3>
+    <span class="muted">Manage technicians, dispatchers, crews, and their locations</span>
+  </div>
+  <button type="button" (click)="newRecord()">＋ New Service Resource</button>
+</div>
+
+<div class="filter-panel" *ngIf="!editing">
+  <div class="filter-grid">
+    <input [(ngModel)]="filters.name" placeholder="Name" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.user_email" placeholder="User Email ID" (keyup.enter)="onSearch()">
+    <select [(ngModel)]="filters.resource_type">
+      <option value="">--Select Resource Type--</option>
+      <option *ngFor="let t of resourceTypes" [value]="t">{{ t }}</option>
+    </select>
+    <input [(ngModel)]="filters.location_name" placeholder="Location" (keyup.enter)="onSearch()">
+  </div>
+  <div class="filter-actions-row">
+    <button class="secondary" type="button" (click)="onSearch()">Search</button>
+    <button class="secondary" type="button" (click)="onReset()">Reset</button>
+  </div>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 60px;">S.No</th>
+          <th>Name</th>
+          <th>User</th>
+          <th>Resource Type</th>
+          <th>Location</th>
+          <th>Created Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}.</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.user_email }}</td>
+          <td>{{ row.resource_type }}</td>
+          <td>{{ row.location_name }}</td>
+          <td>{{ row.created_at ? (row.created_at | date:'dd-MM-yyyy HH:mm') : '' }}</td>
+          <td><button class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="7" class="empty">
+            No service resources found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Service Resource</h3>
+      <p class="muted">Enter resource name, user email, type, and location.</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Service Resource Details</div>
+
+    <label>
+      <span><em>*</em> Name</span>
+      <input formControlName="name" type="text">
+    </label>
+
+    <label>
+      <span>User Email ID</span>
+      <input formControlName="user_email" type="email">
+    </label>
+
+    <label>
+      <span><em>*</em> Resource Type</span>
+      <select formControlName="resource_type">
+        <option *ngFor="let t of resourceTypes" [value]="t">{{ t }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Location</span>
+      <input formControlName="location_name" type="text" placeholder="e.g. Kolkata warehouse">
+    </label>
+
+    <label class="checkbox-inline">
+      <input formControlName="is_active" type="checkbox">
+      <span>Active</span>
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save Resource' }}</button>
+    </div>
+  </form>
+</div>

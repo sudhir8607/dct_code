@@ -1,0 +1,136 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="icon-badge">WC</div>
+      <div>
+        <h2>WCC</h2>
+        <p class="subtitle">Work Completion Certificates &amp; approval tracking</p>
+      </div>
+    </div>
+    <div class="header-actions" *ngIf="!editing">
+      <button type="button" class="btn-primary" (click)="openNew()">+ New WCC</button>
+    </div>
+  </div>
+
+  <div class="error-banner" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="!editing">
+    <div class="filter-bar">
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="onSearch()"
+        placeholder="Search WCC ID, Vendor Name, Vendor Code, Service Center..."
+        class="filter-input"
+      />
+      <button type="button" class="btn-secondary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-ghost" (click)="onReset()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>WCC</th>
+            <th>Vendor Name</th>
+            <th>Vendor Code</th>
+            <th>Service Center</th>
+            <th>WCC Type</th>
+            <th>Approval Status</th>
+            <th>Approved Date</th>
+            <th>Invoiced</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="10" class="empty-cell">Loading...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="10" class="empty-cell">No WCC records found.</td>
+          </tr>
+          <tr *ngFor="let row of rows; let i = index">
+            <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+            <td>{{ row.manual_id || '-' }}</td>
+            <td>{{ row.vendor_name }}</td>
+            <td>{{ row.vendor_code }}</td>
+            <td>{{ row.service_center }}</td>
+            <td>{{ row.wcc_type || '-' }}</td>
+            <td>{{ row.approval_status || '-' }}</td>
+            <td>{{ row.approved_date || '-' }}</td>
+            <td>{{ row.is_invoiced ? 'Yes' : 'No' }}</td>
+            <td class="actions-col">
+              <button type="button" class="btn-link" (click)="openEdit(row)">Edit</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </ng-container>
+
+  <form class="form-panel" *ngIf="editing" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ selectedId ? 'Edit WCC' : 'New WCC' }}</h3>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>WCC ID (Auto if blank)</label>
+        <input type="text" formControlName="manual_id" placeholder="e.g. WCC-05051" />
+      </div>
+
+      <div class="form-field">
+        <label>Vendor Name <span class="req">*</span></label>
+        <input type="text" formControlName="vendor_name" placeholder="Vendor Name" />
+      </div>
+
+      <div class="form-field">
+        <label>Vendor Code <span class="req">*</span></label>
+        <input type="text" formControlName="vendor_code" placeholder="Vendor Code" />
+      </div>
+
+      <div class="form-field">
+        <label>Service Center <span class="req">*</span></label>
+        <input type="text" formControlName="service_center" placeholder="e.g. SC-Jaipur" />
+      </div>
+
+      <div class="form-field">
+        <label>WCC Type</label>
+        <select formControlName="wcc_type">
+          <option *ngFor="let t of wccTypes" [value]="t">{{ t }}</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Approval Status</label>
+        <select formControlName="approval_status">
+          <option *ngFor="let s of approvalStatuses" [value]="s">{{ s }}</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Approved Date</label>
+        <input type="date" formControlName="approved_date" />
+      </div>
+
+      <div class="form-field checkbox-field">
+        <label>
+          <input type="checkbox" formControlName="is_invoiced" />
+          Is Invoiced
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</div>

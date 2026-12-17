@@ -1,0 +1,78 @@
+<div class="toolbar" *ngIf="!editing">
+  <input [(ngModel)]="filters.name" placeholder="Name" (keyup.enter)="onSearch()">
+  <input [(ngModel)]="filters.circle_name" placeholder="Circle" (keyup.enter)="onSearch()">
+  <button class="secondary" type="button" (click)="onSearch()">Search</button>
+  <button class="secondary" type="button" *ngIf="filters.name || filters.circle_name" (click)="onReset()">Reset</button>
+  <button type="button" (click)="newRecord()">＋ New SSA</button>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 60px;">S.No</th>
+          <th>Name</th>
+          <th>Circle</th>
+          <th>Created Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}.</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.circle_name }}</td>
+          <td>{{ row.created_at ? (row.created_at | date:'dd-MM-yyyy HH:mm') : '' }}</td>
+          <td><button class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="5" class="empty">
+            No SSA records found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} SSA</h3>
+      <p class="muted">Enter SSA name and select circle.</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Information</div>
+
+    <label>
+      <span><em>*</em> Name</span>
+      <input formControlName="name" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Circle</span>
+      <select formControlName="circle_name" *ngIf="circleOptions.length">
+        <option value="">Search Circle...</option>
+        <option *ngFor="let c of circleOptions" [value]="c">{{ c }}</option>
+      </select>
+      <input formControlName="circle_name" type="text" placeholder="Enter Circle Name" *ngIf="!circleOptions.length">
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save SSA' }}</button>
+    </div>
+  </form>
+</div>

@@ -1,0 +1,100 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="icon-badge">QB</div>
+      <div>
+        <h2>Query Browser</h2>
+        <p class="subtitle">Browse database tables and manage saved SQL queries</p>
+      </div>
+    </div>
+    <div class="header-actions" *ngIf="!editing">
+      <button type="button" class="btn-primary" (click)="openNew()">+ New Query</button>
+    </div>
+  </div>
+
+  <div class="error-banner" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="!editing">
+    <div class="filter-bar">
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="onSearch()"
+        placeholder="Search query name, table name or description..."
+        class="filter-input"
+      />
+      <button type="button" class="btn-secondary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-ghost" (click)="onReset()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>Query Name</th>
+            <th>Table Name</th>
+            <th>Description</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="5" class="empty-cell">Loading...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="5" class="empty-cell">No queries found.</td>
+          </tr>
+          <tr *ngFor="let row of rows; let i = index">
+            <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+            <td>{{ row.query_name }}</td>
+            <td>{{ row.table_name }}</td>
+            <td>{{ row.description || '-' }}</td>
+            <td class="actions-col">
+              <button type="button" class="btn-link" (click)="openEdit(row)">Edit</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </ng-container>
+
+  <form class="form-panel" *ngIf="editing" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ selectedId ? 'Edit Query' : 'New Query' }}</h3>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Query Name <span class="req">*</span></label>
+        <input type="text" formControlName="query_name" placeholder="e.g. Active Accounts" />
+      </div>
+
+      <div class="form-field">
+        <label>Table Name <span class="req">*</span></label>
+        <input type="text" formControlName="table_name" placeholder="e.g. accounts" />
+      </div>
+    </div>
+
+    <div class="form-field full-width">
+      <label>SQL Query</label>
+      <textarea formControlName="sql_query" rows="5" placeholder="SELECT * FROM accounts LIMIT 100;"></textarea>
+    </div>
+
+    <div class="form-field full-width">
+      <label>Description</label>
+      <textarea formControlName="description" rows="2" placeholder="Optional description"></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</div>

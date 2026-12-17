@@ -1,0 +1,36 @@
+<div class="pager" *ngIf="pagination.total > 0">
+  <span class="info">
+    Showing {{ startItem }}–{{ endItem }} of {{ pagination.total }}
+  </span>
+
+  <div class="controls">
+    <label class="size">
+      Rows:
+      <select [value]="pagination.limit" (change)="onLimitChange($any($event.target).value)">
+        <option *ngFor="let s of pageSizes" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="pagination.page <= 1"
+      (click)="goTo(pagination.page - 1)"
+    >
+      Prev
+    </button>
+
+    <span class="page-label">
+      Page {{ pagination.page }} / {{ pagination.totalPages }}
+    </span>
+
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="pagination.page >= pagination.totalPages"
+      (click)="goTo(pagination.page + 1)"
+    >
+      Next
+    </button>
+  </div>
+</div>

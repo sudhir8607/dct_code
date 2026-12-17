@@ -1,0 +1,11 @@
+.muted { color: #8a97a7; font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 14px; margin: 22px 0; }
+.stat, .panel { background: white; border: 1px solid #e5eaf0; border-radius: 10px; padding: 18px; }
+.stat small { display: block; color: #8391a2; }
+.stat strong { display: block; font-size: 27px; color: #1a4169; margin-top: 10px; }
+.panel h3 { margin: 0 0 16px; color: #203b59; }
+.coverage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.coverage span { background: #f4f7fb; padding: 15px; border-radius: 8px; color: #3e5875; }
+.notice.error { margin: 12px 0; color: #9b2c2c; background: #fff5f5; padding: 10px; border-radius: 7px; }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 650px) { .coverage { grid-template-columns: 1fr; } }

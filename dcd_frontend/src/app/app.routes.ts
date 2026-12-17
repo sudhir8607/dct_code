@@ -1,0 +1,58 @@
+import { Routes } from '@angular/router';
+import { AccountsWorkspaceComponent } from './features/accounts/accounts-workspace.component';
+import { AssetsWorkspaceComponent } from './features/assets/assets-workspace.component';
+import { CirclesWorkspaceComponent } from './features/circles/circles-workspace.component';
+import { ContactsWorkspaceComponent } from './features/contacts/contacts-workspace.component';
+import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { EngineerRatingWorkspaceComponent } from './features/engineer-rating/engineer-rating-workspace.component';
+import { ExpenseManagementWorkspaceComponent } from './features/expense-management/expense-management-workspace.component';
+import { InvoiceWorkspaceComponent } from './features/invoice/invoice-workspace.component';
+import { LegalEntityWorkspaceComponent } from './features/legal-entity/legal-entity-workspace.component';
+import { PreRegistrationCaseWorkspaceComponent } from './features/pre-registration-case/pre-registration-case-workspace.component';
+import { ProductHelpGuideWorkspaceComponent } from './features/product-help-guide/product-help-guide-workspace.component';
+import { ProductsWorkspaceComponent } from './features/products/products-workspace.component';
+import { QuoteTemplatesWorkspaceComponent } from './features/quote-templates/quote-templates-workspace.component';
+import { RepairDctWorkspaceComponent } from './features/repair-dct/repair-dct-workspace.component';
+import { ReportsWorkspaceComponent } from './features/reports/reports-workspace.component';
+import { ServiceResourcesWorkspaceComponent } from './features/service-resources/service-resources-workspace.component';
+import { SitesWorkspaceComponent } from './features/sites/sites-workspace.component';
+import { SsaWorkspaceComponent } from './features/ssa/ssa-workspace.component';
+import { UsersWorkspaceComponent } from './features/users/users-workspace.component';
+import { UserProfileWorkspaceComponent } from './features/user-profile/user-profile-workspace.component';
+import { RoleManagementWorkspaceComponent } from './features/role-management/role-management-workspace.component';
+import { WccWorkspaceComponent } from './features/wcc/wcc-workspace.component';
+import { WorkflowWorkspaceComponent } from './features/workflow/workflow-workspace.component';
+import { ZoneWorkspaceComponent } from './features/zone/zone-workspace.component';
+import { QueryBrowserWorkspaceComponent } from './features/query-browser/query-browser-workspace.component';
+import { CrudWorkspaceComponent } from './shared/components/crud-workspace/crud-workspace.component';
+
+export const routes: Routes = [
+  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+  { path: 'dashboard', component: DashboardComponent },
+  { path: 'm/accounts', component: AccountsWorkspaceComponent },
+  { path: 'm/assets', component: AssetsWorkspaceComponent },
+  { path: 'm/circles', component: CirclesWorkspaceComponent },
+  { path: 'm/contacts', component: ContactsWorkspaceComponent },
+  { path: 'm/repair_dct', component: RepairDctWorkspaceComponent },
+  { path: 'm/engineer_rating', component: EngineerRatingWorkspaceComponent },
+  { path: 'm/expense_management', component: ExpenseManagementWorkspaceComponent },
+  { path: 'm/invoice', component: InvoiceWorkspaceComponent },
+  { path: 'm/legal_entities', component: LegalEntityWorkspaceComponent },
+  { path: 'm/pre_registration_cases', component: PreRegistrationCaseWorkspaceComponent },
+  { path: 'm/product_help_guide', component: ProductHelpGuideWorkspaceComponent },
+  { path: 'm/products', component: ProductsWorkspaceComponent },
+  { path: 'm/quote_templates', component: QuoteTemplatesWorkspaceComponent },
+  { path: 'm/reports', component: ReportsWorkspaceComponent },
+  { path: 'm/ssa', component: SsaWorkspaceComponent },
+  { path: 'm/service_resources', component: ServiceResourcesWorkspaceComponent },
+  { path: 'm/sites', component: SitesWorkspaceComponent },
+  { path: 'm/users', component: UsersWorkspaceComponent },
+  { path: 'm/user_profiles', component: UserProfileWorkspaceComponent },
+  { path: 'm/roles', component: RoleManagementWorkspaceComponent },
+  { path: 'm/wcc', component: WccWorkspaceComponent },
+  { path: 'm/workflow', component: WorkflowWorkspaceComponent },
+  { path: 'm/zone', component: ZoneWorkspaceComponent },
+  { path: 'm/query_browser', component: QueryBrowserWorkspaceComponent },
+  { path: 'm/:entity', component: CrudWorkspaceComponent },
+  { path: '**', redirectTo: 'dashboard' },
+];

@@ -1,0 +1,130 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="icon-badge">WF</div>
+      <div>
+        <h2>Work Flow Rules</h2>
+        <p class="subtitle">Configure automated workflow stages and approvals</p>
+      </div>
+    </div>
+    <div class="header-actions" *ngIf="!editing">
+      <button type="button" class="btn-primary" (click)="openNew()">+ New</button>
+    </div>
+  </div>
+
+  <div class="error-banner" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="!editing">
+    <div class="filter-bar">
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="onSearch()"
+        placeholder="Search workflow code, object type, stage..."
+        class="filter-input"
+      />
+      <button type="button" class="btn-secondary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-ghost" (click)="onReset()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No.</th>
+            <th>Workflow Code</th>
+            <th>Object Type</th>
+            <th>Stage Code</th>
+            <th>Stage Name</th>
+            <th>Seq</th>
+            <th>Mandatory</th>
+            <th>Active</th>
+            <th class="actions-col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="9" class="empty-cell">Loading...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="9" class="empty-cell">No workflow rules found.</td>
+          </tr>
+          <tr *ngFor="let row of rows; let i = index">
+            <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+            <td>{{ row.workflow_code }}</td>
+            <td>{{ row.object_type }}</td>
+            <td>{{ row.stage_code }}</td>
+            <td>{{ row.stage_name }}</td>
+            <td>{{ row.sequence_no ?? '-' }}</td>
+            <td>{{ row.is_mandatory ? 'Yes' : 'No' }}</td>
+            <td>{{ row.is_active ? 'Active' : 'Inactive' }}</td>
+            <td class="actions-col">
+              <button type="button" class="btn-link" (click)="toggleActive(row)">
+                {{ row.is_active ? 'Disable' : 'Enable' }}
+              </button>
+              <button type="button" class="btn-link" (click)="openEdit(row)">Edit</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </ng-container>
+
+  <form class="form-panel" *ngIf="editing" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ selectedId ? 'Edit Workflow' : 'New Workflow' }}</h3>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Workflow Code <span class="req">*</span></label>
+        <input type="text" formControlName="workflow_code" placeholder="e.g. WF_CASE_01" />
+      </div>
+
+      <div class="form-field">
+        <label>Object Type <span class="req">*</span></label>
+        <input type="text" formControlName="object_type" placeholder="e.g. CASE" />
+      </div>
+
+      <div class="form-field">
+        <label>Stage Code <span class="req">*</span></label>
+        <input type="text" formControlName="stage_code" placeholder="e.g. SCH_APPROVAL" />
+      </div>
+
+      <div class="form-field">
+        <label>Stage Name <span class="req">*</span></label>
+        <input type="text" formControlName="stage_name" placeholder="e.g. SCH Approval" />
+      </div>
+
+      <div class="form-field">
+        <label>Sequence No</label>
+        <input type="number" formControlName="sequence_no" />
+      </div>
+
+      <div class="form-field checkbox-field">
+        <label>
+          <input type="checkbox" formControlName="is_mandatory" />
+          Mandatory
+        </label>
+      </div>
+
+      <div class="form-field checkbox-field">
+        <label>
+          <input type="checkbox" formControlName="is_active" />
+          Active
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</div>
