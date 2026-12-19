@@ -240,3 +240,17 @@
   border-top: 1px solid #e2e8f0;
   background: #f8fafc;
 }
+
+@media (max-width: 768px) {
+  .workspace-card { padding: 12px; }
+  .workspace-header { flex-direction: column; align-items: stretch; }
+  .header-right, .header-center { width: 100%; }
+  .search-box { width: 100%; flex-wrap: wrap; }
+  .search-box input { width: 100%; flex: 1 1 180px; }
+  .filter-bar { flex-direction: column; align-items: stretch; }
+  .filter-bar input, .filter-bar select, .filter-field, .filter-field input, .filter-field select { width: 100%; min-width: 0; }
+  .filter-actions { width: 100%; justify-content: flex-start; }
+  .tabs-bar { overflow-x: auto; flex-wrap: nowrap; }
+  .form-grid { grid-template-columns: 1fr; }
+  .modal-dialog { max-width: 96vw; }
+}
