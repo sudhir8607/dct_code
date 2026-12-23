@@ -1,0 +1,100 @@
+<div class="toolbar" *ngIf="!editing">
+  <input [(ngModel)]="search" placeholder="Search tutorial topics" (keyup.enter)="onSearch()">
+  <button class="secondary" type="button" (click)="onSearch()">Search</button>
+  <button class="secondary" type="button" *ngIf="search" (click)="onReset()">Reset</button>
+  <button data-perm="create" type="button" (click)="newRecord()">＋ New Topic</button>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 60px;">S.No</th>
+          <th>Topic</th>
+          <th>Platform</th>
+          <th>Stake Holder</th>
+          <th>Language</th>
+          <th>Tutorial</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}.</td>
+          <td>{{ row.topic }}</td>
+          <td>{{ row.platform }}</td>
+          <td>{{ row.stake_holder }}</td>
+          <td>{{ row.language }}</td>
+          <td>
+            <a *ngIf="row.tutorial_url" [href]="row.tutorial_url" target="_blank" rel="noopener">Watch Now</a>
+          </td>
+          <td><button data-perm="edit" class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!rows.length">
+          <td colspan="7" class="empty">
+            No tutorial topics found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Tutorial Topic</h3>
+      <p class="muted">Pulse - Online Tutorial Topics</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Tutorial Information</div>
+
+    <label class="full-span">
+      <span><em>*</em> Topic</span>
+      <input formControlName="topic" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Platform</span>
+      <select formControlName="platform">
+        <option *ngFor="let p of platforms" [value]="p">{{ p }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Stake Holder</span>
+      <select formControlName="stake_holder">
+        <option *ngFor="let s of stakeHolders" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Language</span>
+      <select formControlName="language">
+        <option *ngFor="let l of languages" [value]="l">{{ l }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Tutorial URL</span>
+      <input formControlName="tutorial_url" type="url" placeholder="https://youtu.be/...">
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save Topic' }}</button>
+    </div>
+  </form>
+</div>

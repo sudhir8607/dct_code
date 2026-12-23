@@ -1,0 +1,251 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Repair Centre (NRC)</h2>
+      <p class="sub">Faulty part: Engineer → SCH → Main Store (return order) → NRC (service order) → repair → quality check → back to Main Store. OK items come back as Refurbished.</p>
+    </div>
+    <nav class="tabs wrap">
+      <button *ngIf="isNrc" [class.on]="tab === 'jobs'" (click)="setTab('jobs')">Repair jobs</button>
+      <button [class.on]="tab === 'customer'" (click)="setTab('customer')">Customer material</button>
+      <button *ngIf="isStore" [class.on]="tab === 'store'" (click)="setTab('store')">Main Store faulty list</button>
+      <button *ngIf="isStore" [class.on]="tab === 'scrap'" (click)="setTab('scrap')">Scrapping</button>
+      <button [class.on]="tab === 'bom'" (click)="setTab('bom')">Bill of material</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <!-- repair jobs -->
+  <ng-container *ngIf="tab === 'jobs'">
+    <div class="row gap">
+      <nav class="tabs">
+        <button [class.on]="view === 'pending'" (click)="view = 'pending'; detail = null; load()">Faulty – to repair</button>
+        <button [class.on]="view === 'repaired'" (click)="view = 'repaired'; detail = null; load()">Repaired</button>
+      </nav>
+      <button class="primary" *ngIf="view === 'repaired' && picked.length" (click)="sendBack()" [disabled]="busy">Send {{ picked.length }} back to Main Store</button>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th *ngIf="view === 'repaired'"></th><th>Job</th><th>Serial / part code</th><th>Received</th><th>Customer / circle</th><th>Fault reported</th><th>Engineer</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let j of rows" (click)="open(j)" class="click">
+            <td *ngIf="view === 'repaired'" (click)="$event.stopPropagation()"><input type="checkbox" *ngIf="j.status === lov.label('REPAIR_JOB_STATUS','DONE') && j.source === 'FIELD'" [(ngModel)]="pick[j.id]" /></td>
+            <td>{{ j.job_number }}<br /><small>{{ j.source === 'FIELD' ? 'From field' : 'Customer' }} <span *ngIf="j.round_no > 1">· round {{ j.round_no }}</span></small></td>
+            <td>{{ j.serial_no }}<br /><small>{{ j.part_code }} – {{ j.product_description }}</small></td>
+            <td>{{ j.received_at }}</td>
+            <td>{{ j.account_name || '—' }}<br /><small>{{ j.circle_name }}</small></td>
+            <td>{{ j.fault_reported || '—' }}</td>
+            <td>{{ j.assigned_name || '—' }}</td>
+            <td><span class="pill">{{ j.status }}</span> <span class="pill good" *ngIf="j.final_status === 'OK'">Refurbished</span><span class="pill bad" *ngIf="j.final_status && j.final_status !== 'OK'">{{ j.final_status }}</span></td>
+          </tr>
+          <tr *ngIf="!rows.length"><td colspan="8" class="hint">Nothing here.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card detail" *ngIf="detail">
+      <div class="row between"><h3>{{ detail.job_number }} – {{ detail.serial_no }}</h3><button (click)="detail = null">Close</button></div>
+      <div class="grid">
+        <div><b>SMR part code</b><br />{{ detail.part_code }} – {{ detail.product_description }}</div>
+        <div><b>PCA part code</b><br />{{ detail.pca_part_code || '—' }}</div>
+        <div><b>Received</b><br />{{ detail.received_at }}</div>
+        <div><b>Customer / circle</b><br />{{ detail.account_name || '—' }} / {{ detail.circle_name || '—' }}</div>
+        <div><b>Case</b><br />{{ detail.case_number || '—' }}</div>
+        <div><b>Fault reported</b><br />{{ detail.fault_reported || '—' }}</div>
+      </div>
+
+      <div class="actbox" *ngIf="[lov.label('REPAIR_JOB_STATUS','PENDING'), lov.label('REPAIR_JOB_STATUS','ASSIGNED')].includes(detail.status)">
+        <label>Assign to repair engineer
+          <select [ngModel]="detail.assigned_user_id || ''" (ngModelChange)="assign($event)">
+            <option value="">— central login repairs —</option>
+            <option *ngFor="let e of detail.engineers" [value]="e.id">{{ e.name }}</option>
+          </select>
+        </label>
+        <h4>Repair (round {{ detail.round_no }})</h4>
+        <div class="grid">
+          <label>Fault found *
+            <select [(ngModel)]="fix.fault_found" (ngModelChange)="fix.sub_fault = ''">
+              <option value="">Choose…</option>
+              <optgroup label="SMR / Charger"><option *ngFor="let f of lov.items('REPAIR_FAULT_SMR')" [value]="f.code">{{ f.label }}</option></optgroup>
+              <optgroup label="PCA"><option *ngFor="let f of lov.items('REPAIR_FAULT_PCA')" [value]="f.code">{{ f.label }}</option></optgroup>
+            </select>
+          </label>
+          <label *ngIf="subFaults.length">Sub fault
+            <select [(ngModel)]="fix.sub_fault"><option value="">—</option><option *ngFor="let f of subFaults" [value]="f.code">{{ f.label }}</option></select>
+          </label>
+          <label>PCA part code <input [(ngModel)]="fix.pca_part_code" /></label>
+          <label>Repair date * <input type="date" [max]="today()" [(ngModel)]="fix.repair_date" /></label>
+          <label>Repair engineer
+            <select [(ngModel)]="fix.repair_engineer_user_id"><option value="">Me</option><option *ngFor="let e of detail.engineers" [value]="e.id">{{ e.name }}</option></select>
+          </label>
+          <label>Result *
+            <select [(ngModel)]="fix.result"><option *ngFor="let r of lov.items('REPAIR_RESULT')" [value]="r.code">{{ r.label }}</option></select>
+          </label>
+          <label class="wide">Fix done (resolution) * <textarea [(ngModel)]="fix.resolution"></textarea></label>
+          <label class="wide">Remarks <input [(ngModel)]="fix.remarks" /></label>
+        </div>
+        <h4>Components replaced <small class="hint" *ngIf="detail.bom.length">(from the bill of material)</small></h4>
+        <div class="row gap" *ngFor="let p of fix.parts">
+          <select [(ngModel)]="p.part_code" *ngIf="detail.bom.length; else freePart">
+            <option value="">Part…</option>
+            <option *ngFor="let b of detail.bom" [value]="b.part_code">{{ b.part_code }} – {{ b.product_description }} ({{ b.board_position }})</option>
+          </select>
+          <ng-template #freePart><input placeholder="Part code" [(ngModel)]="p.part_code" /></ng-template>
+          <select [(ngModel)]="p.board_position"><option value="">Position…</option><option *ngFor="let b of lov.items('BOARD_POSITION')" [value]="b.code">{{ b.label }}</option></select>
+          <input type="number" min="1" style="max-width: 80px" [(ngModel)]="p.qty" />
+        </div>
+        <div class="row gap"><button (click)="addPart()">+ Component</button><button class="primary" (click)="saveRepair()" [disabled]="busy">Save repair</button></div>
+        <p class="hint">OK goes to the quality check (heat run). BER and Scrap are final. Components come out of NRC stock.</p>
+      </div>
+
+      <div class="actbox" *ngIf="detail.status === lov.label('REPAIR_JOB_STATUS','AWAITING_QC')">
+        <h4>Quality check – heat run</h4>
+        <div class="grid">
+          <label>Heat run * <select [(ngModel)]="qc.heat_run"><option *ngFor="let h of lov.items('HEAT_RUN')" [value]="h.code">{{ h.label }}</option></select></label>
+          <label *ngIf="qc.heat_run === 'PASS'">Final status <select [(ngModel)]="qc.final_status"><option *ngFor="let r of lov.items('REPAIR_RESULT')" [value]="r.code">{{ r.label }}</option></select></label>
+          <label class="wide">Fault seen in heat run <input [(ngModel)]="qc.qc_fault" /></label>
+          <label class="wide" *ngIf="qc.heat_run === 'FAIL'">Re-work needed <input [(ngModel)]="qc.qc_rework" /></label>
+        </div>
+        <button class="primary" (click)="saveQc()" [disabled]="busy">Save QC</button>
+      </div>
+
+      <div class="actbox" *ngIf="detail.status === lov.label('REPAIR_JOB_STATUS','DONE')">
+        <h4>Correct the final status (before sending back)</h4>
+        <div class="row gap">
+          <select [(ngModel)]="fixCorr.final_status"><option value="">Choose…</option><option *ngFor="let r of lov.items('REPAIR_RESULT')" [value]="r.code">{{ r.label }}</option></select>
+          <input placeholder="Reason *" [(ngModel)]="fixCorr.reason" />
+          <button (click)="correct()" [disabled]="busy">Correct</button>
+        </div>
+      </div>
+
+      <h4>Repair details</h4>
+      <p *ngIf="detail.fault_found"><b>Fault found:</b> {{ detail.fault_found }}<span *ngIf="detail.sub_fault"> / {{ detail.sub_fault }}</span> · <b>Fix:</b> {{ detail.resolution }} · <b>Date:</b> {{ detail.repair_date }} · <b>By:</b> {{ detail.repair_engineer_name }} · <b>Result:</b> {{ detail.repair_result }}</p>
+      <p *ngIf="detail.qc_heat_run"><b>Heat run:</b> {{ detail.qc_heat_run }} {{ detail.qc_fault ? '– ' + detail.qc_fault : '' }} {{ detail.qc_rework ? '· re-work: ' + detail.qc_rework : '' }}</p>
+      <table *ngIf="detail.parts.length"><thead><tr><th>Round</th><th>Component</th><th>Position</th><th>Qty</th></tr></thead>
+        <tbody><tr *ngFor="let p of detail.parts"><td>{{ p.round_no }}</td><td>{{ p.part_code }} – {{ p.product_description }}</td><td>{{ p.board_position || '—' }}</td><td>{{ +p.qty }}</td></tr></tbody></table>
+      <h4>History</h4>
+      <ul><li *ngFor="let h of detail.history">{{ h.at }} – <b>{{ h.action }}</b> by {{ h.by_name }} <span *ngIf="h.remarks">: {{ h.remarks }}</span></li></ul>
+    </div>
+  </ng-container>
+
+  <!-- customer material -->
+  <ng-container *ngIf="tab === 'customer'">
+    <div class="row gap"><button class="primary" (click)="newCustomerIn()">Customer material IN</button></div>
+    <div class="card detail" *ngIf="cin">
+      <h3>Customer material IN</h3>
+      <div class="grid">
+        <label>Lot no <input [(ngModel)]="cin.lot_no" /></label>
+        <label>Customer name * <input [(ngModel)]="cin.customer_name" /></label>
+        <label>Received from circle <input [(ngModel)]="cin.circle_name" /></label>
+        <label>Customer challan no * <input [(ngModel)]="cin.challan_number" /></label>
+        <label>Challan date * <input type="date" [max]="today()" [(ngModel)]="cin.challan_date" /></label>
+        <label>Docket number <input [(ngModel)]="cin.docket_number" /></label>
+        <label>Part code * <input [(ngModel)]="cin.part_code" /></label>
+        <label>Serial number * <input [(ngModel)]="cin.serial_no" /></label>
+        <label>Warranty status <select [(ngModel)]="cin.warranty_status"><option value="">—</option><option *ngFor="let w of lov.items('WARRANTY_STATUS')" [value]="w.label">{{ w.label }}</option></select></label>
+        <label class="wide">Fault reported <input [(ngModel)]="cin.fault_reported" /></label>
+        <label class="wide">Remark <input [(ngModel)]="cin.remarks" /></label>
+      </div>
+      <div class="row gap"><button class="primary" (click)="saveCustomerIn()" [disabled]="busy">Save</button><button (click)="cin = null">Cancel</button></div>
+    </div>
+    <div class="card detail" *ngIf="cout">
+      <h3>Send back to customer – {{ cout.product_serial_number }}</h3>
+      <div class="grid">
+        <label>Dispatch date * <input type="date" [max]="today()" [(ngModel)]="cout.dispatch_date" /></label>
+        <label>Dispatch challan no * <input [(ngModel)]="cout.dispatch_challan_no" /></label>
+        <label>Dispatch docket number <input [(ngModel)]="cout.dispatch_docket_no" /></label>
+      </div>
+      <div class="row gap"><button class="primary" (click)="saveCustomerOut()" [disabled]="busy">Dispatch</button><button (click)="cout = null">Cancel</button></div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Item</th><th>Customer / circle</th><th>Challan</th><th>Serial / part code</th><th>Received</th><th>Repair</th><th>Out</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of rows">
+            <td>{{ c.item_number || c.id }}<br /><small>lot {{ c.lot_no || '—' }}</small></td>
+            <td>{{ c.customer_name }}<br /><small>{{ c.circle_name }}</small></td>
+            <td>{{ c.challan_number }}<br /><small>{{ c.challan_date }} · {{ c.docket_number }}</small></td>
+            <td>{{ c.product_serial_number }}<br /><small>{{ c.product_part_code }}</small></td>
+            <td>{{ c.receive_date }}</td>
+            <td>{{ c.job_number || '—' }}<br /><small>{{ c.job_status }} {{ c.final_status ? '· ' + c.final_status : '' }}</small></td>
+            <td>{{ c.dispatch_date || '—' }}<br /><small>{{ c.dispatch_challan_no }} {{ c.dispatch_docket_no }}</small></td>
+            <td><button *ngIf="!+c.returned" (click)="cout = { id: c.id, product_serial_number: c.product_serial_number, dispatch_date: today() }">Send back</button></td>
+          </tr>
+          <tr *ngIf="!rows.length"><td colspan="8" class="hint">No customer material.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+
+  <!-- Main Store faulty list -->
+  <ng-container *ngIf="tab === 'store'">
+    <div class="row gap">
+      <button class="primary" *ngIf="soPicked.length" (click)="serviceOrder()" [disabled]="busy">Service order: send {{ soPicked.length }} to NRC</button>
+      <button (click)="ber = { reason: '' }">BER re-issue for repair</button>
+    </div>
+    <div class="card detail" *ngIf="ber">
+      <h3>BER item re-issued for repair (management approval)</h3>
+      <div class="grid">
+        <label>Part code * <input [(ngModel)]="ber.part_code" /></label>
+        <label>Serial number * <input [(ngModel)]="ber.serial_no" /></label>
+        <label class="wide">Go-ahead from inspection team (Finance + R&amp;D) * <textarea [(ngModel)]="ber.reason"></textarea></label>
+      </div>
+      <div class="row gap"><button class="primary" (click)="saveBer()" [disabled]="busy">Send for approval</button><button (click)="ber = null">Cancel</button></div>
+    </div>
+    <div class="card">
+      <h3>Items with serial numbers</h3>
+      <table>
+        <thead><tr><th></th><th>Serial / part code</th><th>Status</th><th>Case</th><th>In store since</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let s of store.serials">
+            <td><input type="checkbox" *ngIf="s.stock_status === lov.label('STOCK_STATUS','FAULTY')" [(ngModel)]="so[s.id]" /></td>
+            <td>{{ s.serial_no }}<br /><small>{{ s.part_code }} – {{ s.product_description }}</small></td>
+            <td><span class="pill" [class.bad]="s.stock_status !== 'OK'">{{ s.stock_status }}</span> <span class="pill good" *ngIf="+s.is_refurbished">Refurbished</span></td>
+            <td>{{ s.case_number || '—' }}</td><td>{{ s.received_at }}</td>
+          </tr>
+          <tr *ngIf="!store.serials.length"><td colspan="5" class="hint">No faulty, BER or refurbished items.</td></tr>
+        </tbody>
+      </table>
+      <h3 *ngIf="store.counted.length">Counted items</h3>
+      <table *ngIf="store.counted.length"><thead><tr><th>Part code</th><th>Status</th><th>Qty</th></tr></thead>
+        <tbody><tr *ngFor="let c of store.counted"><td>{{ c.part_code }} – {{ c.product_description }}</td><td>{{ c.stock_status }}</td><td>{{ +c.qty }}</td></tr></tbody></table>
+    </div>
+  </ng-container>
+
+  <!-- scrapping -->
+  <ng-container *ngIf="tab === 'scrap'">
+    <div class="row gap"><button class="primary" (click)="raiseScrap()" [disabled]="busy || (!scrap.serials.length && !scrap.counted.length)">Raise yearly scrapping for approval</button></div>
+    <div class="card">
+      <h3>Scrap items in Main Store</h3>
+      <table><thead><tr><th>Part code</th><th>Serial / qty</th><th>Value each</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let s of scrap.serials"><td>{{ s.part_code }} – {{ s.product_description }}</td><td>{{ s.serial_no }}</td><td>{{ s.price }}</td></tr>
+          <tr *ngFor="let c of scrap.counted"><td>{{ c.part_code }} – {{ c.product_description }}</td><td>{{ +c.qty }}</td><td>{{ c.price }}</td></tr>
+          <tr *ngIf="!scrap.serials.length && !scrap.counted.length"><td colspan="3" class="hint">No Scrap items.</td></tr>
+        </tbody></table>
+    </div>
+    <div class="card">
+      <h3>Scrap batches</h3>
+      <table><thead><tr><th>Batch</th><th>Year</th><th>Items</th><th>Value</th><th>Status</th><th>Scrapped</th></tr></thead>
+        <tbody><tr *ngFor="let b of batches"><td>{{ b.batch_number }}</td><td>{{ b.scrap_year }}</td><td>{{ b.item_count }}</td><td>{{ b.total_value }}</td><td><span class="pill">{{ b.status }}</span></td><td>{{ b.scrapped_at || '—' }}</td></tr></tbody></table>
+    </div>
+  </ng-container>
+
+  <!-- BOM -->
+  <ng-container *ngIf="tab === 'bom'">
+    <div class="row gap"><label>Product part code <input [(ngModel)]="bomCode" (change)="load()" /></label><button (click)="load()">Show</button></div>
+    <div class="card" *ngIf="bom">
+      <h3>{{ bom.product.part_code }} – {{ bom.product.product_description }}</h3>
+      <table><thead><tr><th>Position</th><th>Component</th><th>Qty</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let l of bom.lines"><td>{{ lov.label('BOARD_POSITION', l.board_position) }}</td><td>{{ l.part_code }} – {{ l.product_description }}</td><td>{{ +l.qty }}</td>
+          <td><button *ngIf="isStore || isNrc" (click)="saveBom(true, l)">Remove</button></td></tr></tbody></table>
+      <div class="row gap" *ngIf="isStore || isNrc">
+        <select [(ngModel)]="bomForm.board_position"><option *ngFor="let b of lov.items('BOARD_POSITION')" [value]="b.code">{{ b.label }}</option></select>
+        <input placeholder="Component part code" [(ngModel)]="bomForm.component_part_code" />
+        <input type="number" min="1" style="max-width: 80px" [(ngModel)]="bomForm.qty" />
+        <button class="primary" (click)="saveBom()">Add</button>
+      </div>
+    </div>
+  </ng-container>
+</section>

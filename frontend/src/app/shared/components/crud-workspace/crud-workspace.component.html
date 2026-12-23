@@ -1,0 +1,69 @@
+<ng-container *ngIf="module">
+  <div class="toolbar">
+    <input [(ngModel)]="search" placeholder="Search records" (keyup.enter)="onSearch()">
+    <button class="secondary" (click)="onSearch()">Search</button>
+    <button class="secondary" *ngIf="search" (click)="onReset()">Reset</button>
+    <button data-perm="create" (click)="newRecord()">＋ New {{ module.label }}</button>
+  </div>
+
+  <div class="notice" *ngIf="message">{{ message }}</div>
+  <div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+  <div class="panel" *ngIf="!editing">
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th *ngFor="let c of columns">{{ c }}</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows">
+            <td *ngFor="let c of columns">{{ display(row, c) }}</td>
+            <td><button data-perm="edit" class="link" (click)="editRecord(row)">Edit</button></td>
+          </tr>
+          <tr *ngIf="!rows.length">
+            <td [attr.colspan]="columns.length + 1" class="empty">
+              No records found. Create the first record for this module.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </div>
+
+  <div class="panel" *ngIf="editing">
+    <div class="formhead">
+      <div>
+        <h3>{{ editingId ? 'Edit' : 'Create' }} {{ module.label }}</h3>
+        <p class="muted">Enter the transaction details and save.</p>
+      </div>
+      <button class="secondary" (click)="editing = false">Close</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <label *ngFor="let f of currentFields" [class.checkbox-field]="f.type === 'checkbox'">
+        <span>{{ f.label }} <em *ngIf="f.required">*</em></span>
+        <select *ngIf="f.options || f.lov" [formControlName]="f.key">
+          <option value="">Select</option>
+          <ng-container *ngIf="f.lovValue === 'code'; else byLabel"><option *ngFor="let o of itemsFor(f)" [value]="o.code">{{ o.label }}</option></ng-container>
+          <ng-template #byLabel><option *ngFor="let o of optionsFor(f)" [value]="o">{{ o }}</option></ng-template>
+        </select>
+        <textarea *ngIf="f.type === 'textarea'" [formControlName]="f.key" rows="3"></textarea>
+        <input *ngIf="f.type === 'checkbox'" type="checkbox" [formControlName]="f.key">
+        <input *ngIf="!f.options && !f.lov && f.type !== 'textarea' && f.type !== 'checkbox'" [type]="f.type || 'text'" [formControlName]="f.key">
+      </label>
+
+      <div class="formactions">
+        <button type="button" class="secondary" (click)="editing = false">Cancel</button>
+        <button type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save Record' }}</button>
+      </div>
+    </form>
+  </div>
+</ng-container>

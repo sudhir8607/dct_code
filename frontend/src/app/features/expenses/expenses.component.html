@@ -1,0 +1,153 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Expense Management</h2>
+      <p class="sub">Create the expense → add visits, detail lines and bills → submit. Limits come from your grade<span *ngIf="opts.me?.grade_name"> (<b>{{ opts.me.grade_name }}</b>)</span> and the city class. Over-limit lines are flagged for the approvers.</p>
+    </div>
+    <nav class="tabs wrap">
+      <button [class.on]="box === 'mine'" (click)="setBox('mine')">My expenses</button>
+      <button *ngIf="opts.seesAll" [class.on]="box === 'all'" (click)="setBox('all')">All</button>
+      <button [class.on]="box === 'approved'" (click)="setBox('approved')">Approved</button>
+      <button [class.on]="box === 'rejected'" (click)="setBox('rejected')">Rejected</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+  <div class="msg err" *ngIf="opts.rule && !opts.me?.grade_name">Your grade is not set, so you cannot submit expenses yet. Ask the admin to set your grade.</div>
+
+  <div class="row gap" *ngIf="opts.rule && box === 'mine'"><button class="primary" (click)="newExpense()">New expense</button></div>
+
+  <div class="card detail" *ngIf="form">
+    <h3>{{ form.id ? 'Change expense' : 'New expense' }}</h3>
+    <div class="grid">
+      <label>Expense purpose *
+        <select [(ngModel)]="form.purpose_code" (ngModelChange)="form.type_code = types($event)[0]?.code">
+          <option *ngFor="let p of lov.items('EXPENSE_PURPOSE')" [value]="p.code">{{ p.label }}</option>
+        </select>
+      </label>
+      <label>Expense type *
+        <select [(ngModel)]="form.type_code"><option *ngFor="let t of types(form.purpose_code)" [value]="t.code">{{ t.label }}</option></select>
+      </label>
+      <label>Document date * <input type="date" [max]="today()" [(ngModel)]="form.document_date" /></label>
+      <label *ngIf="form.purpose_code === 'CASE'">Travel start (date and time) <input type="datetime-local" [(ngModel)]="form.travel_start_at" /></label>
+      <label *ngIf="form.purpose_code === 'CASE'">Travel end <input type="datetime-local" [(ngModel)]="form.travel_end_at" /></label>
+      <label class="wide">Purpose <input [(ngModel)]="form.purpose" /></label>
+      <label class="wide">Remarks <input [(ngModel)]="form.remarks" /></label>
+    </div>
+    <div class="row gap"><button class="primary" (click)="saveHeader()" [disabled]="busy">Save</button><button (click)="form = null">Cancel</button></div>
+  </div>
+
+  <div class="card" *ngIf="!detail && !form">
+    <table>
+      <thead><tr><th>Expense</th><th>Employee</th><th>Purpose / type</th><th>Date</th><th>Claimed</th><th>To pay</th><th>Status</th><th>Waiting with</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let e of rows" class="click" (click)="open(e)">
+          <td>{{ e.expense_number }} <span class="pill bad" *ngIf="+e.policy_flag">Over limit</span></td>
+          <td>{{ e.employee_name }}<br /><small>{{ e.circle_name }}</small></td>
+          <td>{{ e.expense_purpose }}<br /><small>{{ e.expense_type }}</small></td>
+          <td>{{ e.document_date }}</td><td>₹{{ e.total_expense }}</td><td>₹{{ e.amount_to_disburse }}</td>
+          <td><span class="pill">{{ e.status }}</span><br /><small *ngIf="e.sap_document_no">SAP {{ e.sap_document_no }}</small></td>
+          <td>{{ e.waiting_with || '—' }}</td>
+        </tr>
+        <tr *ngIf="!rows.length"><td colspan="8" class="hint">No expenses.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card detail" *ngIf="detail && !form">
+    <div class="row between">
+      <h3>{{ detail.expense_number }} – {{ detail.expense_purpose }} / {{ detail.expense_type }} <span class="pill">{{ detail.status }}</span></h3>
+      <div class="row"><button *ngIf="detail.can_edit" (click)="editHeader()">Change</button><button (click)="detail = null">Close</button></div>
+    </div>
+    <div class="grid">
+      <div><b>Employee</b><br />{{ detail.employee_name }} ({{ detail.employee_code }})</div>
+      <div><b>Grade</b><br />{{ detail.grade?.name || 'Not set' }}</div>
+      <div><b>Document date</b><br />{{ detail.document_date }}</div>
+      <div *ngIf="detail.travel_start_at"><b>Travel</b><br />{{ detail.travel_start_at }} → {{ detail.travel_end_at || '' }}</div>
+      <div><b>Total claimed</b><br />₹{{ detail.total_expense }}</div>
+      <div><b>Amount to pay</b><br />₹{{ detail.amount_to_disburse }}</div>
+      <div *ngIf="detail.waiting_with"><b>Waiting with</b><br />{{ detail.waiting_with }}</div>
+      <div class="wide" *ngIf="detail.purpose"><b>Purpose</b><br />{{ detail.purpose }}</div>
+      <div class="wide" *ngIf="detail.remarks"><b>Remarks</b><br /><span style="white-space: pre-line">{{ detail.remarks }}</span></div>
+      <div class="wide" *ngIf="detail.finance_remarks"><b>Finance</b><br />{{ detail.finance_remarks }}</div>
+      <div class="wide" *ngIf="detail.grade?.travel_entitlement"><small class="hint">Travel entitlement: {{ detail.grade.travel_entitlement }}</small></div>
+    </div>
+    <div class="msg err" *ngIf="+detail.policy_flag"><b>Policy check:</b><br /><span style="white-space: pre-line">{{ detail.policy_notes }}</span></div>
+
+    <h4>Purpose of visit</h4>
+    <table *ngIf="detail.visits.length"><thead><tr><th>Date</th><th>Case</th><th>Place</th><th>Purpose</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let v of detail.visits"><td>{{ v.visit_date }}</td><td>{{ v.case_number || '—' }}</td><td>{{ v.place }}</td><td>{{ v.purpose }}</td>
+        <td><button *ngIf="detail.can_edit" (click)="removeVisit(v)">Remove</button></td></tr></tbody></table>
+    <div class="row gap" *ngIf="detail.can_edit">
+      <input type="date" [max]="today()" [(ngModel)]="visit.visit_date" style="max-width: 160px" />
+      <input placeholder="Case number" [(ngModel)]="visit.case_number" />
+      <input placeholder="Place" [(ngModel)]="visit.place" />
+      <input placeholder="Purpose of visit *" [(ngModel)]="visit.purpose" />
+      <button (click)="addVisit()" [disabled]="busy">Add visit</button>
+    </div>
+
+    <h4>Expense details</h4>
+    <table *ngIf="detail.lines.length">
+      <thead><tr><th>Date</th><th>Head</th><th>Details</th><th>Amount</th><th>Limit</th><th>GL code</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let l of detail.lines">
+        <td>{{ l.expense_date }}</td><td>{{ l.expense_head }}</td>
+        <td><span *ngIf="l.from_place">{{ l.from_place }} → {{ l.to_place }} · </span><span *ngIf="l.travel_mode">{{ lov.label('TRAVEL_MODE', l.travel_mode) }}</span><span *ngIf="l.km"> · {{ +l.km }} km</span>
+          <span *ngIf="l.nights"> · {{ l.nights }} night(s)</span><span *ngIf="l.days"> · {{ l.days }} day(s)</span><span *ngIf="l.city_class"> · {{ l.city_name }} ({{ l.city_class }})</span>
+          <span *ngIf="+l.self_arranged"> · self-arranged</span><br /><small>{{ l.description }}</small><br /><small [class.lateText]="+l.over_limit">{{ l.policy_note }}</small></td>
+        <td>₹{{ l.amount }} <span class="pill bad" *ngIf="+l.over_limit">Over</span></td>
+        <td>{{ l.limit_amount != null ? '₹' + l.limit_amount : 'At actual' }}</td>
+        <td>
+          <select *ngIf="detail.can_finance && detail.approval?.current_stage === 'FINANCE' && detail.approval?.status === 'Pending'; else glText" [(ngModel)]="fin.gl[l.id]">
+            <option *ngFor="let g of opts.gl" [ngValue]="g.id">{{ g.gl_account }} – {{ g.description }}</option>
+          </select>
+          <ng-template #glText>{{ l.gl_account }}<br /><small>{{ l.gl_description }}</small></ng-template>
+        </td>
+        <td><button *ngIf="detail.can_edit" (click)="removeLine(l)">Remove</button></td>
+      </tr></tbody>
+    </table>
+    <div class="sub-form" *ngIf="detail.can_edit">
+      <h4>Add a line</h4>
+      <div class="grid">
+        <label>Head * <select [(ngModel)]="line.head_code"><option *ngFor="let h of heads()" [value]="h.code">{{ h.label }}</option></select></label>
+        <label>Date <input type="date" [max]="today()" [(ngModel)]="line.expense_date" /></label>
+        <label>Amount (₹) * <input type="number" min="0" [(ngModel)]="line.amount" /></label>
+        <label *ngIf="needsMode">Mode of travel * <select [(ngModel)]="line.travel_mode"><option value="">Choose…</option><option *ngFor="let m of lov.items('TRAVEL_MODE')" [value]="m.code">{{ m.label }}</option></select></label>
+        <label *ngIf="needsKm">Kilometres * <input type="number" min="0" [(ngModel)]="line.km" /></label>
+        <label *ngIf="line.head_code === 'TOUR_FARE'">From <input [(ngModel)]="line.from_place" /></label>
+        <label *ngIf="line.head_code === 'TOUR_FARE'">To <input [(ngModel)]="line.to_place" /></label>
+        <label *ngIf="needsCity">City <input [(ngModel)]="line.city_name" /></label>
+        <label *ngIf="needsCity">City class * <select [(ngModel)]="line.city_class"><option value="">Choose…</option><option *ngFor="let c of lov.items('CITY_CLASS')" [value]="c.code">{{ c.label }}</option></select></label>
+        <label *ngIf="line.head_code === 'LODGING'">Nights * <input type="number" min="1" [(ngModel)]="line.nights" /></label>
+        <label *ngIf="line.head_code === 'LODGING'" class="check"><input type="checkbox" [(ngModel)]="line.self_arranged" /> Self-arranged stay</label>
+        <label *ngIf="line.head_code === 'BOARDING'">Days * <input type="number" min="1" [(ngModel)]="line.days" /></label>
+        <label>GL code <select [(ngModel)]="line.gl_code_id"><option [ngValue]="undefined">Default for the head</option><option *ngFor="let g of opts.gl" [ngValue]="g.id">{{ g.gl_account }} – {{ g.description }}</option></select></label>
+        <label class="wide">Description <input [(ngModel)]="line.description" /></label>
+      </div>
+      <button (click)="addLine()" [disabled]="busy">Add line</button>
+    </div>
+
+    <h4>Notes &amp; attachments</h4>
+    <ul><li *ngFor="let f of detail.files"><a href="" (click)="$event.preventDefault(); openFile(f)">{{ f.file_name }}</a> <small>{{ f.uploaded_at }}</small></li></ul>
+    <p class="hint" *ngIf="!detail.files.length">No bills attached.<span *ngIf="detail.purpose_code !== 'CASE'"> Official and Training expenses need the bills.</span></p>
+    <input *ngIf="detail.can_edit" type="file" accept="image/*,application/pdf" (change)="upload($event)" />
+
+    <div class="actbox" *ngIf="detail.can_edit">
+      <label *ngIf="+detail.policy_flag">Justification for the over-limit lines * <textarea [(ngModel)]="justification"></textarea></label>
+      <button class="primary" (click)="submit()" [disabled]="busy || !detail.lines.length">{{ detail.approval ? 'Resubmit for approval' : 'Submit for approval' }}</button>
+    </div>
+
+    <div class="actbox" *ngIf="detail.can_finance && ((detail.approval?.current_stage === 'FINANCE' && detail.approval?.status === 'Pending') || (detail.status === 'Approved by Finance' && !detail.sap_document_no))">
+      <h4>Finance</h4>
+      <div class="grid">
+        <label>Amount to pay (₹) <input type="number" min="0" [(ngModel)]="fin.amount_to_disburse" /></label>
+        <label class="wide">Reason if less than claimed <input [(ngModel)]="fin.remarks" /></label>
+      </div>
+      <button (click)="financeSave()" [disabled]="busy">Save GL codes and amount</button>
+      <p class="hint">Approve it in My Approvals. Post it in SAP from Case Closure → Post in SAP.</p>
+    </div>
+
+    <h4>Approval history</h4>
+    <ul><li *ngFor="let t of detail.timeline">{{ t.acted_at || t.assigned_at }} – <b>{{ t.action }}</b> {{ t.step_name ? '(' + t.step_name + ')' : '' }} by {{ t.actor_name || '—' }} <span *ngIf="t.remarks">: {{ t.remarks }}</span></li></ul>
+  </div>
+</section>

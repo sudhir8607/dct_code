@@ -1,0 +1,118 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Preventive Maintenance</h2>
+      <p class="sub">Customer PO → PM contract → PM visits planned → Call Centre opens each PM case → engineer visit → bills as per agreement.</p>
+    </div>
+    <nav class="tabs">
+      <button *ngIf="canSee" [class.on]="tab === 'contracts'" (click)="setTab('contracts')">Contracts</button>
+      <button *ngIf="canOpenCase || canSee" [class.on]="tab === 'due'" (click)="setTab('due')">PM due</button>
+      <button *ngIf="canBill || canSee" [class.on]="tab === 'bills'" (click)="setTab('bills')">Billing</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <!-- contracts -->
+  <ng-container *ngIf="tab === 'contracts'">
+    <div class="row gap" *ngIf="canManage && !form"><button class="primary" (click)="newContract()">+ New PM contract</button></div>
+
+    <div class="card detail" *ngIf="form">
+      <div class="row between"><h3>{{ form.id ? 'Change PM contract' : 'New PM contract' }}</h3><button class="link" (click)="form = null">Close</button></div>
+      <div class="row gap wrap">
+        <label>Customer *<select [(ngModel)]="form.account_id" (change)="form.site_ids = []; loadSites()"><option value="">Choose…</option><option *ngFor="let a of accounts" [value]="a.id">{{ a.account_name }}</option></select></label>
+        <label>Customer PO number *<input [(ngModel)]="form.po_number" /></label>
+        <label>PO date *<input type="date" [(ngModel)]="form.po_date" /></label>
+        <label>Start date *<input type="date" [(ngModel)]="form.start_date" /></label>
+        <label>End date *<input type="date" [(ngModel)]="form.end_date" /></label>
+        <label>PMs a year *<select [(ngModel)]="form.pm_per_year"><option *ngFor="let n of [1, 2, 3, 4, 6, 12]" [ngValue]="n">{{ n }}</option></select></label>
+        <label>Bills a year *<select [(ngModel)]="form.bills_per_year"><option *ngFor="let n of [1, 2, 4, 12]" [ngValue]="n">{{ n }}</option></select></label>
+        <label>Contract value *<input type="number" [(ngModel)]="form.contract_value" /></label>
+      </div>
+      <h4>Sites in the contract * <small class="hint">({{ form.site_ids.length }} chosen)</small></h4>
+      <p class="hint" *ngIf="!sites.length">Choose the customer to see its sites.</p>
+      <div class="sitegrid">
+        <label *ngFor="let s of sites" class="chk"><input type="checkbox" [checked]="form.site_ids.includes(s.id)" (change)="toggleSite(s.id)" /> {{ s.site_id }} {{ s.site_name }}</label>
+      </div>
+      <label class="actbox">Remarks<textarea rows="2" [(ngModel)]="form.remarks"></textarea></label>
+      <button class="primary" (click)="saveContract()" [disabled]="busy">Save draft</button>
+    </div>
+
+    <div class="card" *ngIf="!form">
+      <p *ngIf="!rows.length" class="hint">No PM contracts yet.</p>
+      <table *ngIf="rows.length">
+        <thead><tr><th>Contract</th><th>Customer</th><th>PO</th><th>Period</th><th>PMs / bills a year</th><th>Value</th><th>Sites</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of rows" [class.sel]="contract?.id === c.id">
+            <td>{{ c.contract_number }}</td><td>{{ c.account_name }}</td><td>{{ c.po_number }}<br /><small>{{ c.po_date }}</small></td>
+            <td>{{ c.start_date }} → {{ c.end_date }}</td><td>{{ c.pm_per_year }} / {{ c.bills_per_year }}</td><td>{{ c.contract_value | number: '1.2-2' }}</td>
+            <td>{{ c.site_count }}</td><td><span class="pill">{{ c.status }}</span></td><td><button (click)="open(c)">Open</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card detail" *ngIf="contract && !form">
+      <div class="row between"><h3>{{ contract.contract_number }} – {{ contract.account_name }}</h3><button class="link" (click)="contract = null">Close</button></div>
+      <p>PO {{ contract.po_number }} ({{ contract.po_date }}) · {{ contract.start_date }} → {{ contract.end_date }} · {{ contract.pm_per_year }} PMs and {{ contract.bills_per_year }} bills a year ·
+        value {{ contract.contract_value | number: '1.2-2' }} · <span class="pill">{{ contract.status }}</span></p>
+      <p class="hint">Sites: <span *ngFor="let s of contract.sites; let last = last">{{ s.site_code }}{{ last ? '' : ', ' }}</span></p>
+      <div class="row gap" *ngIf="canManage">
+        <button *ngIf="isStatus(contract, 'PM_CONTRACT_STATUS', 'DRAFT')" (click)="editContract(contract)">Change</button>
+        <button class="primary" *ngIf="isStatus(contract, 'PM_CONTRACT_STATUS', 'DRAFT')" (click)="activate()" [disabled]="busy">Activate – plan PMs and bills</button>
+        <button class="danger" *ngIf="isStatus(contract, 'PM_CONTRACT_STATUS', 'DRAFT') || isStatus(contract, 'PM_CONTRACT_STATUS', 'ACTIVE')" (click)="cancelContract()">Cancel contract</button>
+      </div>
+      <h4>PM visits</h4>
+      <table *ngIf="contract.schedule.length">
+        <thead><tr><th>Site</th><th>PM no.</th><th>Due</th><th>Status</th><th>Case</th></tr></thead>
+        <tbody><tr *ngFor="let p of contract.schedule"><td>{{ p.site_code }}</td><td>{{ p.visit_no }}</td><td>{{ p.due_date }}</td><td>{{ p.status }}</td><td>{{ p.case_number || '—' }} <small>{{ p.case_stage }}</small></td></tr></tbody>
+      </table>
+      <p class="hint" *ngIf="!contract.schedule.length">Planned when the contract is activated.</p>
+      <h4>Bills</h4>
+      <table *ngIf="contract.bills.length">
+        <thead><tr><th>#</th><th>Period</th><th>Due</th><th>Amount</th><th>Status</th><th>Invoice</th></tr></thead>
+        <tbody><tr *ngFor="let b of contract.bills"><td>{{ b.bill_no }}</td><td>{{ b.period_from }} → {{ b.period_to }}</td><td>{{ b.due_date }}</td><td>{{ b.amount | number: '1.2-2' }}</td><td>{{ b.status }}</td><td>{{ b.invoice_number || '—' }} <small>{{ b.invoice_date }}</small></td></tr></tbody>
+      </table>
+    </div>
+  </ng-container>
+
+  <!-- PM due -->
+  <div class="card" *ngIf="tab === 'due'">
+    <div class="row gap"><label>Due in the next <input type="number" [(ngModel)]="days" style="width:70px" /> days</label><button (click)="load()">Show</button></div>
+    <p *ngIf="!rows.length" class="hint">No PM visit is due.</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Due</th><th>Site</th><th>Customer</th><th>Contract / PO</th><th>PM no.</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let p of rows" [class.late]="p.days_left < 0">
+          <td>{{ p.due_date }}<br /><small [class.lateText]="p.days_left < 0">{{ p.days_left < 0 ? -p.days_left + ' days late' : 'in ' + p.days_left + ' days' }}</small></td>
+          <td>{{ p.site_code }} {{ p.site_name }}<br /><small>{{ p.circle_name }}</small></td><td>{{ p.account_name }}</td>
+          <td>{{ p.contract_number }}<br /><small>PO {{ p.po_number }}</small></td><td>{{ p.visit_no }}</td>
+          <td><button class="primary" *ngIf="canOpenCase" (click)="openCase(p)" [disabled]="busy">Open PM case</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- billing -->
+  <div class="card" *ngIf="tab === 'bills'">
+    <div class="row gap"><label>Status <select [(ngModel)]="billStatus" (change)="load()"><option value="">All</option><option *ngFor="let s of lov.items('PM_BILL_STATUS')" [value]="s.label">{{ s.label }}</option></select></label></div>
+    <p *ngIf="!rows.length" class="hint">No bills.</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Contract</th><th>Customer</th><th>Bill</th><th>Period</th><th>Amount</th><th>PMs done</th><th>Status</th><th>Invoice</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let b of rows" [class.late]="b.status === lov.label('PM_BILL_STATUS', 'DUE')">
+          <td>{{ b.contract_number }}<br /><small>PO {{ b.po_number }}</small></td><td>{{ b.account_name }}</td><td>#{{ b.bill_no }}<br /><small>due {{ b.due_date }}</small></td>
+          <td>{{ b.period_from }} → {{ b.period_to }}</td><td>{{ b.amount | number: '1.2-2' }}</td><td>{{ b.pm_done }} / {{ b.pm_planned }}</td><td><span class="pill">{{ b.status }}</span></td>
+          <td *ngIf="b.invoice_number">{{ b.invoice_number }}<br /><small>{{ b.invoice_date }}</small></td>
+          <td *ngIf="!b.invoice_number && canBill && b.status !== lov.label('PM_BILL_STATUS', 'CANCELLED')">
+            <input placeholder="Invoice no." [(ngModel)]="invFor(b).invoice_number" style="width:110px" />
+            <input type="date" [(ngModel)]="invFor(b).invoice_date" />
+            <button class="primary" (click)="invoice(b)" [disabled]="busy">Save</button>
+          </td>
+          <td *ngIf="!b.invoice_number && (!canBill || b.status === lov.label('PM_BILL_STATUS', 'CANCELLED'))">—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

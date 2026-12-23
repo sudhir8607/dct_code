@@ -1,0 +1,206 @@
+<div class="header-bar" *ngIf="!editing">
+  <div class="title-block">
+    <h3>Pre-Registration Case</h3>
+    <span class="muted">Manage pre-registration cases, site/asset details, and case conversion</span>
+  </div>
+  <button data-perm="create" type="button" (click)="newRecord()">＋ New PRC</button>
+</div>
+
+<div class="filter-panel" *ngIf="!editing">
+  <div class="filter-grid">
+    <input [(ngModel)]="filters.pre_registration_number" placeholder="PRC ID" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.site_reference" placeholder="Site ID" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.asset_serial_no" placeholder="Assets Serial No." (keyup.enter)="onSearch()">
+    <select [(ngModel)]="filters.case_type">
+      <option value="">Select Case Type</option>
+      <option *ngFor="let t of caseTypes" [value]="t">{{ t }}</option>
+    </select>
+  </div>
+  <div class="filter-grid second-row">
+    <select [(ngModel)]="filters.case_reason">
+      <option value="">Select Reason</option>
+      <option *ngFor="let r of caseReasons" [value]="r">{{ r }}</option>
+    </select>
+    <select [(ngModel)]="filters.draft_status">
+      <option value="">Select Status</option>
+      <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+    </select>
+    <select [(ngModel)]="filters.stage">
+      <option value="">Select Stage</option>
+      <option *ngFor="let st of stages" [value]="st">{{ st }}</option>
+    </select>
+    <input [(ngModel)]="filters.account_name" placeholder="Account" (keyup.enter)="onSearch()">
+  </div>
+  <div class="filter-grid third-row">
+    <input [(ngModel)]="filters.converted_case_id" placeholder="Case Manual ID" (keyup.enter)="onSearch()">
+    <input [(ngModel)]="filters.service_resource" placeholder="Service Resource" (keyup.enter)="onSearch()">
+    <select [(ngModel)]="filters.last_action">
+      <option value="">Select Last Action</option>
+      <option *ngFor="let a of lastActions" [value]="a">{{ a }}</option>
+    </select>
+    <div class="filter-actions">
+      <button class="secondary" type="button" (click)="onSearch()">Search</button>
+      <button class="secondary" type="button" (click)="onReset()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>S.No</th>
+          <th>Pre-Registration Case</th>
+          <th>Case Number</th>
+          <th>Last Action</th>
+          <th>Site ID</th>
+          <th>Asset Serial Number</th>
+          <th>Case Type</th>
+          <th>Case Reason</th>
+          <th>Status</th>
+          <th>Stage</th>
+          <th>Created Date</th>
+          <th>Service Resource</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}.</td>
+          <td>{{ row.pre_registration_number }}</td>
+          <td>{{ row.converted_case_id }}</td>
+          <td>{{ row.last_action }}</td>
+          <td>{{ row.site_reference }}</td>
+          <td>{{ row.asset_serial_no }}</td>
+          <td>{{ row.case_type }}</td>
+          <td>{{ row.case_reason }}</td>
+          <td>{{ row.draft_status }}</td>
+          <td>{{ row.stage }}</td>
+          <td>{{ row.created_at ? (row.created_at | date:'dd-MM-yyyy HH:mm') : '' }}</td>
+          <td>{{ row.service_resource }}</td>
+          <td><button data-perm="edit" class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="13" class="empty">
+            No pre-registration cases found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Pre-Registration Case</h3>
+      <p class="muted">Enter site, asset, case type, and assignment details.</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Case &amp; Asset Information</div>
+
+    <label>
+      <span>PRC Number</span>
+      <input formControlName="pre_registration_number" type="text" placeholder="Auto-generated if blank">
+    </label>
+
+    <label>
+      <span><em>*</em> Site ID</span>
+      <input formControlName="site_reference" type="text">
+    </label>
+
+    <label>
+      <span>Asset Serial Number</span>
+      <input formControlName="asset_serial_no" type="text">
+    </label>
+
+    <label>
+      <span>Account</span>
+      <input formControlName="account_name" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Case Type</span>
+      <select formControlName="case_type">
+        <option *ngFor="let t of caseTypes" [value]="t">{{ t }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Case Reason</span>
+      <select formControlName="case_reason">
+        <option *ngFor="let r of caseReasons" [value]="r">{{ r }}</option>
+      </select>
+    </label>
+
+    <div class="section-bar">Status, Stage &amp; Assignment</div>
+
+    <label>
+      <span>Status</span>
+      <select formControlName="draft_status">
+        <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Stage</span>
+      <select formControlName="stage">
+        <option *ngFor="let st of stages" [value]="st">{{ st }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Last Action</span>
+      <select formControlName="last_action">
+        <option *ngFor="let a of lastActions" [value]="a">{{ a }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Service Resource</span>
+      <input formControlName="service_resource" type="text">
+    </label>
+
+    <label>
+      <span>Case Number</span>
+      <input formControlName="converted_case_id" type="text">
+    </label>
+
+    <label>
+      <span>Caller Name</span>
+      <input formControlName="caller_name" type="text">
+    </label>
+
+    <label>
+      <span>Caller Mobile</span>
+      <input formControlName="caller_mobile" type="tel">
+    </label>
+
+    <label class="full-span">
+      <span>Complaint Summary</span>
+      <textarea formControlName="complaint_summary" rows="2"></textarea>
+    </label>
+
+    <label class="full-span">
+      <span>Decision Remarks</span>
+      <textarea formControlName="decision_remarks" rows="2"></textarea>
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save PRC' }}</button>
+    </div>
+  </form>
+</div>

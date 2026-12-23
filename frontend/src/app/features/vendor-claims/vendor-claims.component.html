@@ -1,0 +1,134 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Vendor Claims (WCC / Annexure)</h2>
+      <p class="sub">Accepted visits → WCC with rates → invoice with scanned copy → SCH → Commercial (GRN / service entry) → Finance (TDS, hard copy) → posted in SAP.</p>
+    </div>
+    <nav class="tabs">
+      <button *ngIf="isVendor" [class.on]="tab === 'ready'" (click)="setTab('ready')">Visits ready to claim</button>
+      <button [class.on]="tab === 'invoices'" (click)="setTab('invoices')">WCC / invoices</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <ng-container *ngIf="tab === 'ready'">
+    <div class="card">
+      <p class="hint">Only visits the SCH has accepted are shown. One WCC is for one circle.</p>
+      <table>
+        <thead><tr><th></th><th>Visit</th><th>Case</th><th>Site</th><th>Circle</th><th>Completed</th><th>Rate (₹)</th><th>Qty</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of ready">
+            <td><input type="checkbox" [(ngModel)]="pick[r.id].on" /></td>
+            <td>{{ r.appointment_number }}<br /><small>{{ r.work_done }}</small></td>
+            <td>{{ r.case_number }}<br /><small>{{ r.case_type }}</small></td>
+            <td>{{ r.site_name }}<br /><small>{{ r.site_code }}</small></td>
+            <td>{{ r.circle_name }}</td><td>{{ r.actual_end }}</td>
+            <td><input type="number" min="0" style="max-width: 110px" [(ngModel)]="pick[r.id].rate" [disabled]="!pick[r.id].on" /></td>
+            <td><input type="number" min="1" style="max-width: 70px" [(ngModel)]="pick[r.id].quantity" [disabled]="!pick[r.id].on" /></td>
+          </tr>
+          <tr *ngIf="!ready.length"><td colspan="8" class="hint">No accepted visits waiting to be claimed.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card detail" *ngIf="picked.length">
+      <h3>Make WCC – {{ picked.length }} visit(s), ₹{{ pickedTotal }}</h3>
+      <div class="grid">
+        <label>WCC type * <select [(ngModel)]="wcc.wcc_type"><option value="">Choose…</option><option *ngFor="let t of opts.types" [value]="t.code">{{ t.label }} (GL {{ t.gl_account }})</option></select></label>
+        <label>PO number * <input [(ngModel)]="wcc.po_number" /></label>
+        <label>PO date <input type="date" [(ngModel)]="wcc.po_date" /></label>
+        <label>Period from <input type="date" [(ngModel)]="wcc.period_start" /></label>
+        <label>Period to <input type="date" [(ngModel)]="wcc.period_end" /></label>
+        <label class="wide">Remarks <input [(ngModel)]="wcc.remarks" /></label>
+      </div>
+      <button class="primary" (click)="makeWcc()" [disabled]="busy">Make WCC</button>
+    </div>
+  </ng-container>
+
+  <ng-container *ngIf="tab === 'invoices'">
+    <div class="card" *ngIf="!detail">
+      <table>
+        <thead><tr><th>Invoice</th><th>Vendor</th><th>WCC</th><th>Circle</th><th>Visits</th><th>Total</th><th>Net payable</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of rows" class="click" (click)="open(r)">
+            <td>{{ r.invoice_number }}<br /><small>{{ r.vendor_invoice_number }} {{ r.vendor_invoice_date }}</small></td>
+            <td>{{ r.vendor_name }}</td><td>{{ r.wcc_number }}<br /><small>{{ r.wcc_type }}</small></td><td>{{ r.circle_name }}</td><td>{{ r.visits }}</td>
+            <td>₹{{ r.total_amount }}</td><td>{{ r.net_payable != null ? '₹' + r.net_payable : '—' }}</td>
+            <td><span class="pill">{{ r.status }}</span><br /><small *ngIf="r.pending_step">waiting: {{ r.pending_step }}</small><small *ngIf="r.sap_document_number">SAP {{ r.sap_document_number }}</small></td>
+          </tr>
+          <tr *ngIf="!rows.length"><td colspan="8" class="hint">No WCC / invoices.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card detail" *ngIf="detail">
+      <div class="row between"><h3>{{ detail.invoice_number }} – {{ detail.wcc_number }} <span class="pill">{{ detail.status }}</span></h3><button (click)="detail = null; load()">Close</button></div>
+      <div class="msg ok">{{ detail.hard_copy_note }}</div>
+      <div class="grid">
+        <div><b>Vendor</b><br />{{ detail.vendor_name }}</div>
+        <div><b>WCC type</b><br />{{ detail.wcc_type }}</div>
+        <div><b>Circle</b><br />{{ detail.circle_name }}</div>
+        <div><b>PO</b><br />{{ detail.po_number }} {{ detail.po_date }}</div>
+        <div><b>GL code</b><br />{{ detail.gl?.gl_account }} – {{ detail.gl?.description }}</div>
+        <div><b>Amount + tax</b><br />₹{{ detail.invoice_amount }} + ₹{{ detail.tax_amount }} = ₹{{ detail.total_amount }}</div>
+        <div *ngIf="detail.tds_amount != null"><b>TDS / net payable</b><br />₹{{ detail.tds_amount }} / ₹{{ detail.net_payable }}</div>
+        <div *ngIf="detail.migo_reference"><b>GRN</b><br />Entry sheet {{ detail.service_entry_sheet_no }} · MIGO {{ detail.migo_reference }} · SE {{ detail.service_entry_number }}</div>
+        <div><b>Hard copy</b><br />{{ +detail.hard_copy_received ? 'Received ' + detail.hard_copy_received_at : 'Not yet received' }}</div>
+        <div *ngIf="detail.sap_document_number"><b>SAP document</b><br />{{ detail.sap_document_number }}</div>
+      </div>
+
+      <h4>Visits</h4>
+      <table><thead><tr><th>Visit</th><th>Case</th><th>Completed</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+        <tbody><tr *ngFor="let l of detail.lines"><td>{{ l.appointment_number }}</td><td>{{ l.case_number }}</td><td>{{ l.actual_end }}</td><td>{{ +l.quantity }}</td><td>₹{{ l.rate }}</td><td>₹{{ l.amount }}</td></tr></tbody></table>
+
+      <div class="actbox" *ngIf="canEdit">
+        <h4>Your invoice</h4>
+        <div class="grid">
+          <label>Invoice number * <input [(ngModel)]="inv.vendor_invoice_number" /></label>
+          <label>Invoice date * <input type="date" [max]="today()" [(ngModel)]="inv.vendor_invoice_date" /></label>
+          <label>Amount before tax (₹) * <input type="number" [(ngModel)]="inv.invoice_amount" /></label>
+          <label>Tax (₹) <input type="number" [(ngModel)]="inv.tax_amount" /></label>
+          <label>PO number <input [(ngModel)]="inv.po_number" /></label>
+          <label>PO date <input type="date" [(ngModel)]="inv.po_date" /></label>
+          <label class="wide">Remarks <input [(ngModel)]="inv.remarks" /></label>
+        </div>
+        <div class="row gap"><button (click)="saveInvoice()" [disabled]="busy">Save invoice details</button>
+          <label>Scanned copy * <input type="file" accept="image/*,application/pdf" (change)="upload($event, 'invoice')" /></label></div>
+        <button class="primary" (click)="submit()" [disabled]="busy">{{ detail.approval ? 'Resubmit' : 'Submit to SCH' }}</button>
+      </div>
+
+      <div class="actbox" *ngIf="isCommercial && step('COMMERCIAL')">
+        <h4>GRN / service entry (Commercial)</h4>
+        <div class="grid">
+          <label>Service entry sheet no * <input [(ngModel)]="grnForm.service_entry_sheet_no" /></label>
+          <label>MIGO reference * <input [(ngModel)]="grnForm.migo_reference" /></label>
+          <label>Service entry number * <input [(ngModel)]="grnForm.service_entry_number" /></label>
+          <label>GRN date <input type="date" [max]="today()" [(ngModel)]="grnForm.grn_date" /></label>
+        </div>
+        <button (click)="saveGrn()" [disabled]="busy">Save GRN</button>
+        <p class="hint">Then approve it in My Approvals.</p>
+      </div>
+
+      <div class="actbox" *ngIf="isFinance && (step('FINANCE') || (detail.approval?.status === 'Approved' && !detail.sap_document_number))">
+        <h4>Finance</h4>
+        <div class="grid">
+          <label>TDS (₹) * <input type="number" min="0" [(ngModel)]="fin.tds_amount" /></label>
+          <label>GL code <select [(ngModel)]="fin.gl_code_id"><option *ngFor="let g of opts.gl" [ngValue]="g.id">{{ g.gl_account }} – {{ g.description }}</option></select></label>
+          <label class="check"><input type="checkbox" [(ngModel)]="fin.hard_copy_received" /> Hard copy of the invoice received</label>
+          <label>TDS certificate <input type="file" accept="image/*,application/pdf" (change)="upload($event, 'tds')" /></label>
+        </div>
+        <button (click)="saveFinance()" [disabled]="busy">Save</button>
+        <div class="row gap" *ngIf="detail.approval?.status === 'Approved'">
+          <input placeholder="SAP document number" [(ngModel)]="sapNo" />
+          <button class="primary" (click)="post_()" [disabled]="busy || !sapNo">Post in SAP</button>
+        </div>
+      </div>
+
+      <h4>Files</h4>
+      <ul><li *ngFor="let f of detail.files"><a href="" (click)="$event.preventDefault(); openFile(f)">{{ f.file_name }}</a> <small>{{ f.uploaded_at }}</small></li></ul>
+      <h4>Approval history</h4>
+      <ul><li *ngFor="let t of detail.timeline">{{ t.acted_at || t.assigned_at }} – <b>{{ t.action }}</b> {{ t.step_name ? '(' + t.step_name + ')' : '' }} by {{ t.actor_name || '—' }} <span *ngIf="t.remarks">: {{ t.remarks }}</span></li></ul>
+    </div>
+  </ng-container>
+</section>

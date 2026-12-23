@@ -1,0 +1,137 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="icon-badge">CS</div>
+      <div>
+        <h2>Cases</h2>
+        <p class="subtitle">Call Center case management and tracking</p>
+      </div>
+    </div>
+    <div class="header-actions" *ngIf="!editing">
+      <button data-perm="create" type="button" class="btn-primary" (click)="openNew()">+ New Case</button>
+    </div>
+  </div>
+
+  <div class="error-banner" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="!editing">
+    <div class="filter-bar">
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="onSearch()"
+        placeholder="Search case number, serial no., caller mobile, stage..."
+        class="filter-input"
+      />
+      <button type="button" class="btn-secondary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-ghost" (click)="onReset()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>Case Number</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Stage</th>
+            <th>Customer / Site</th>
+            <th>Asset Serial</th>
+            <th>Circle</th>
+            <th>SCH</th>
+            <th>Engineer</th>
+            <th>Opened</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="12" class="empty-cell">Loading...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="12" class="empty-cell">No cases found.</td>
+          </tr>
+          <tr *ngFor="let row of rows; let i = index">
+            <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+            <td>{{ row.case_number || '-' }}</td>
+            <td>{{ row.case_type || '-' }}</td>
+            <td>{{ row.status || '-' }}</td>
+            <td>{{ row.stage || '-' }}</td>
+            <td>{{ row.account_name || '-' }}<br /><small>{{ row.site_code }} {{ row.site_name }}</small></td>
+            <td>{{ row.asset_serial_no || row.reported_serial_no || '-' }}</td>
+            <td>{{ row.circle_name || '-' }}</td>
+            <td>{{ row.sch_name || '-' }}</td>
+            <td>{{ row.engineer_name || '-' }}</td>
+            <td>{{ row.created_at || '-' }}</td>
+            <td class="actions-col">
+              <button data-perm="edit" type="button" class="btn-link" (click)="openEdit(row)">Edit</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </ng-container>
+
+  <form class="form-panel" *ngIf="editing" [formGroup]="form" (ngSubmit)="save()">
+    <h3>Edit Case {{ selected?.case_number }}</h3>
+    <p class="subtitle">
+      {{ selected?.case_type }} · {{ selected?.account_name || '-' }} · {{ selected?.site_code }} {{ selected?.site_name }} ·
+      asset {{ selected?.asset_serial_no || selected?.reported_serial_no || '-' }} · SCH {{ selected?.sch_name || '-' }}
+    </p>
+    <p class="subtitle">Customer, site, asset and case type are set when the case is opened (Case Registration) and can't be changed here.</p>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Subject <span class="req">*</span></label>
+        <input type="text" formControlName="subject" />
+      </div>
+      <div class="form-field">
+        <label>Priority</label>
+        <select formControlName="priority">
+          <option value="">—</option>
+          <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Status <span class="req">*</span></label>
+        <select formControlName="status">
+          <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Stage</label>
+        <select formControlName="stage">
+          <option value="">—</option>
+          <option *ngFor="let st of stages" [value]="st">{{ st }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-field full-width">
+      <label>Description</label>
+      <textarea formControlName="description" rows="3"></textarea>
+    </div>
+    <div class="form-field full-width">
+      <label>Resolution</label>
+      <textarea formControlName="resolution" rows="2"></textarea>
+    </div>
+    <div class="form-field full-width">
+      <label>Remarks</label>
+      <textarea formControlName="remarks" rows="2"></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</div>

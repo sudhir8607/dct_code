@@ -1,0 +1,148 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Paid Repair</h2>
+      <p class="sub">Quote from the price book → Store → Commercial → send to customer → PO → engineer visit → invoice.</p>
+    </div>
+    <nav class="tabs">
+      <button *ngIf="canQuote" [class.on]="tab === 'waiting'" (click)="setTab('waiting')">Waiting for quote</button>
+      <button [class.on]="tab === 'quotes'" (click)="setTab('quotes')">Quotes</button>
+      <button [class.on]="tab === 'po'" (click)="setTab('po')">Waiting for PO</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <!-- 7.1 cases waiting for a quote -->
+  <div class="card" *ngIf="tab === 'waiting' && !editor">
+    <p *ngIf="!rows.length" class="hint">No Paid Repair case is waiting for a quote.</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Case</th><th>Customer / site</th><th>Asset</th><th>Fault</th><th>SCH</th><th>Quote</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let c of rows">
+          <td>{{ c.case_number }}<br /><small>{{ c.created_at }}</small></td>
+          <td>{{ c.account_name }}<br /><small>{{ c.site_code }} {{ c.site_name }} · {{ c.circle_name }}</small></td>
+          <td>{{ c.asset_serial_no }}<br /><small>{{ c.warranty_status }}</small></td>
+          <td>{{ c.subject || c.description }}</td><td>{{ c.sch_name }}</td>
+          <td>{{ c.quote_status || '—' }}</td>
+          <td><button class="primary" (click)="startQuote(c)">{{ c.quote_id ? 'Open quote' : 'Make quote' }}</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 7.2 quote editor -->
+  <div class="card detail" *ngIf="editor">
+    <div class="row between">
+      <h3>{{ editor.quote_number ? 'Quote ' + editor.quote_number : 'New quote' }} – case {{ editor.case_number }} <small class="hint" *ngIf="editor.status">({{ editor.status }})</small></h3>
+      <button class="link" (click)="editor = null">Close</button>
+    </div>
+    <p class="hint">{{ editor.header.account_name }} · {{ editor.header.site_code }} {{ editor.header.site_name }} · asset {{ editor.header.asset_serial_no }}</p>
+    <div class="row gap">
+      <label>Price book
+        <select [(ngModel)]="editor.price_book_id"><option value="">Standard</option><option *ngFor="let p of priceBooks" [value]="p.id">{{ p.name }}{{ +p.is_standard ? ' (standard)' : '' }}</option></select>
+      </label>
+      <label>Terms template
+        <select [(ngModel)]="editor.template_id"><option value="">—</option><option *ngFor="let t of templates" [value]="t.id">{{ t.name }}</option></select>
+      </label>
+      <label>Valid until <input type="date" [(ngModel)]="editor.valid_until" /></label>
+    </div>
+    <table>
+      <thead><tr><th>Type</th><th>Part code</th><th>Description</th><th>Qty</th><th>Unit price</th><th>Tax %</th><th>Amount</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let l of editor.lines; let i = index">
+          <td><select [(ngModel)]="l.line_type"><option *ngFor="let t of lov.items('QUOTE_LINE_TYPE')" [value]="t.code">{{ t.label }}</option></select></td>
+          <td><input [(ngModel)]="l.part_code" (change)="pricePart(l)" [disabled]="l.line_type !== 'PART'" placeholder="Part code" /></td>
+          <td><input [(ngModel)]="l.description" /></td>
+          <td><input type="number" min="1" [(ngModel)]="l.quantity" style="width:70px" /></td>
+          <td><input type="number" min="0" [(ngModel)]="l.unit_price" style="width:100px" /></td>
+          <td><input type="number" min="0" max="100" [(ngModel)]="l.tax_percent" style="width:70px" /></td>
+          <td>{{ lineTotal(l) | number: '1.2-2' }}</td>
+          <td><button (click)="removeLine(i)" [disabled]="editor.lines.length === 1">✕</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="row between">
+      <button (click)="addLine()">+ Add line</button>
+      <b>Total (incl. tax): {{ editorTotal | number: '1.2-2' }}</b>
+    </div>
+    <label class="actbox">Remarks<textarea rows="2" [(ngModel)]="editor.remarks"></textarea></label>
+    <div class="row gap">
+      <button (click)="saveQuote(false)" [disabled]="busy">Save draft</button>
+      <button class="primary" (click)="saveQuote(true)" [disabled]="busy">Save and send for approval</button>
+    </div>
+  </div>
+
+  <!-- quotes list / waiting for PO -->
+  <div class="card" *ngIf="(tab === 'quotes' || tab === 'po') && !editor">
+    <p *ngIf="!rows.length" class="hint">{{ tab === 'po' ? 'No quote is waiting for a PO.' : 'No quotes.' }}</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Quote</th><th>Case</th><th>Customer / site</th><th>Total</th><th>Status</th><th>{{ tab === 'po' ? 'Sent' : 'Opportunity' }}</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let q of rows" [class.sel]="quote?.id === q.id" [class.late]="tab === 'po' && q.days_since_sent >= 45">
+          <td>{{ q.quote_number }}<br /><small>{{ q.quote_date }}</small></td><td>{{ q.case_number }}<br /><small>{{ q.case_stage }}</small></td>
+          <td>{{ q.account_name }}<br /><small>{{ q.site_code }} · {{ q.circle_name }}</small></td>
+          <td>{{ q.amount | number: '1.2-2' }}</td><td><span class="pill">{{ q.status }}</span></td>
+          <td *ngIf="tab === 'po'">{{ q.sent_at }}<br /><small [class.lateText]="q.days_since_sent >= 45">{{ q.days_since_sent }} days</small></td>
+          <td *ngIf="tab !== 'po'">{{ q.opportunity_number }}<br /><small>{{ q.opportunity_stage }}</small></td>
+          <td><button (click)="open(q)">Open</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card detail" *ngIf="quote && !editor">
+    <div class="row between">
+      <h3>Quote {{ quote.quote_number }} – case {{ quote.case_number }}</h3>
+      <button class="link" (click)="quote = null">Close</button>
+    </div>
+    <p class="hint">{{ quote.account_name }} · {{ quote.site_code }} {{ quote.site_name }} · asset {{ quote.asset_serial_no }} · SCH {{ quote.sch_name }}</p>
+    <p><span class="pill">{{ quote.status }}</span> · case {{ quote.case_status }} / {{ quote.case_stage }} · opportunity {{ quote.opportunity_number }} ({{ quote.opportunity_stage }})
+      <span *ngIf="quote.request?.waiting_with"> · waiting with {{ quote.request.waiting_with }}</span>
+      <span *ngIf="quote.sent_to_email"> · sent to {{ quote.sent_to_email }} on {{ quote.sent_at }}</span>
+      <span *ngIf="quote.customer_po_number"> · PO {{ quote.customer_po_number }} dated {{ quote.customer_po_date }}</span>
+      <span *ngIf="quote.lost_reason"> · lost: {{ quote.lost_reason }}</span></p>
+    <table>
+      <thead><tr><th>#</th><th>Type</th><th>Part</th><th>Description</th><th>Qty</th><th>Unit price</th><th>Tax %</th><th>Amount</th></tr></thead>
+      <tbody><tr *ngFor="let l of quote.lines"><td>{{ l.line_no }}</td><td>{{ lov.label('QUOTE_LINE_TYPE', l.line_type) }}</td><td>{{ l.part_code }}</td><td>{{ l.description }}</td>
+        <td>{{ +l.quantity }}</td><td>{{ l.unit_price }}</td><td>{{ l.tax_percent }}</td><td>{{ +l.line_amount + +l.tax_amount | number: '1.2-2' }}</td></tr></tbody>
+    </table>
+    <p class="r"><b>Sub total</b> {{ quote.sub_total }} · <b>Tax</b> {{ quote.tax_total }} · <b>Total</b> {{ quote.amount }}</p>
+
+    <div class="row gap">
+      <button (click)="viewDocument(quote.id)">View / print quote</button>
+      <button *ngIf="canQuote && editable(quote) && quote.case_stage === lov.label('CASE_STAGE', 'PENDING_QUOTATION')" (click)="editQuote(quote)">Change quote</button>
+    </div>
+
+    <!-- 7.5 send -->
+    <div class="actbox" *ngIf="canQuote && is(quote, 'APPROVED_BY_COMMERCIAL')">
+      <label>Customer e-mail *<input type="email" [(ngModel)]="sendEmail" placeholder="customer@company.com" /></label>
+      <button class="primary" (click)="send()" [disabled]="busy">Send quote to customer</button>
+    </div>
+
+    <!-- 7.7 / 7.8 PO -->
+    <ng-container *ngIf="canPo && is(quote, 'QUOTE_SENT')">
+      <div class="actbox">
+        <h4>Work order received</h4>
+        <div class="row gap">
+          <label>PO number *<input [(ngModel)]="po.po_number" /></label>
+          <label>PO date *<input type="date" [(ngModel)]="po.po_date" /></label>
+          <label>PO amount<input type="number" [(ngModel)]="po.po_amount" /></label>
+          <button class="primary" (click)="receivePo(quote)" [disabled]="busy">Closed Won – create visit</button>
+        </div>
+      </div>
+      <div class="actbox">
+        <h4>Work order not received</h4>
+        <div class="row gap">
+          <label>Reason *<select [(ngModel)]="lost.reason"><option value="">Choose…</option><option *ngFor="let o of lov.items('OPP_LOST_REASON')" [value]="o.code">{{ o.label }}</option></select></label>
+          <label>Remarks<input [(ngModel)]="lost.remarks" /></label>
+          <button class="danger" (click)="markLost(quote)" [disabled]="busy">Closed Lost – reject case</button>
+        </div>
+      </div>
+    </ng-container>
+
+    <h4>Approval timeline</h4>
+    <ul class="hist"><li *ngFor="let h of quote.timeline">{{ h.acted_at }} · <b>{{ h.action }}</b> {{ h.step_name ? '(' + h.step_name + ')' : '' }} · {{ h.actor_name }}<i *ngIf="h.remarks"> – {{ h.remarks }}</i></li></ul>
+  </div>
+</section>

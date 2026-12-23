@@ -1,0 +1,123 @@
+<div class="toolbar">
+  <input [(ngModel)]="search" placeholder="Search circles by name, zone, country, or legal entity" (keyup.enter)="onSearch()">
+  <button class="secondary" (click)="onSearch()">Search</button>
+  <button class="secondary" *ngIf="search" (click)="onReset()">Reset</button>
+  <button data-perm="create" (click)="newRecord()">＋ New Circle</button>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th *ngFor="let c of columns">{{ c.label }}</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows">
+          <td *ngFor="let c of columns">{{ display(row, c.key) }}</td>
+          <td><button data-perm="edit" class="link" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!rows.length">
+          <td [attr.colspan]="columns.length + 1" class="empty">
+            No circles found. Create the first circle.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Circle</h3>
+      <p class="muted">Enter circle information.</p>
+    </div>
+    <button class="secondary" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Information</div>
+
+    <label>
+      <span><em>*</em> Name</span>
+      <input formControlName="circle_name" type="text">
+    </label>
+
+    <label>
+      <span><em>*</em> Zone</span>
+      <select formControlName="zone_id">
+        <option value="">--select--</option>
+        <option *ngFor="let z of zones" [value]="z.id">{{ z.zone_name }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Country</span>
+      <select formControlName="country">
+        <option value="">--select--</option>
+        <option *ngFor="let c of countries" [value]="c">{{ c }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Legal Entity</span>
+      <select formControlName="legal_entity_id">
+        <option value="">Search Legal Entity</option>
+        <option *ngFor="let le of legalEntities" [value]="le.id">{{ le.name }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>SAP Business Place Code</span>
+      <input formControlName="bp_code" type="text">
+    </label>
+
+    <p class="full-span muted">Circle Manager – choose at least one</p>
+    <label>
+      <span>Battery Division Manager</span>
+      <select formControlName="battery_manager_id">
+        <option value="">— None —</option>
+        <option *ngFor="let u of managers" [value]="u.id">{{ u.name || u.user_id }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Power Division Manager</span>
+      <select formControlName="power_manager_id">
+        <option value="">— None —</option>
+        <option *ngFor="let u of managers" [value]="u.id">{{ u.name || u.user_id }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>EV Division Manager</span>
+      <select formControlName="ev_manager_id">
+        <option value="">— None —</option>
+        <option *ngFor="let u of managers" [value]="u.id">{{ u.name || u.user_id }}</option>
+      </select>
+    </label>
+
+    <div class="notice error full-span" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+    <label class="active-switch full-span">
+      <input type="checkbox" formControlName="is_active">
+      <span>Active <small>(untick to make this record inactive – it stays in history but is hidden from dropdowns)</small></span>
+    </label>
+
+    <div class="formactions">
+      <button type="button" class="secondary" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+    </div>
+  </form>
+</div>

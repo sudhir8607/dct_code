@@ -1,0 +1,309 @@
+<section class="fs">
+  <header class="fs-head">
+    <div>
+      <h2>Field Service</h2>
+      <p class="sub">Engineer visits: jobs, dispatch, visit report, 2nd visit approval.</p>
+    </div>
+    <nav class="tabs">
+      <button [class.on]="tab === 'jobs'" (click)="setTab('jobs')">My jobs</button>
+      <button *ngIf="isSch" [class.on]="tab === 'board'" (click)="setTab('board')">Dispatch board</button>
+      <button *ngIf="isSch" [class.on]="tab === 'review'" (click)="setTab('review')">To review</button>
+      <button [class.on]="tab === 'revisits'" (click)="setTab('revisits')">2nd visit approvals</button>
+      <button [class.on]="tab === 'claims'" (click)="setTab('claims')">My claims</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <!-- ================= MY JOBS (engineer) ================= -->
+  <ng-container *ngIf="tab === 'jobs'">
+    <div class="card">
+      <div class="row between">
+        <h3>My jobs</h3>
+        <label class="check"><input type="checkbox" [(ngModel)]="showDone" (change)="load()" /> Show finished</label>
+      </div>
+      <p *ngIf="!jobs.length" class="hint">No jobs.</p>
+      <table *ngIf="jobs.length">
+        <thead><tr><th>Visit</th><th>Case</th><th>Type</th><th>Site</th><th>Serial</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let j of jobs" [class.sel]="visit?.id === j.id">
+            <td>{{ j.appointment_number }}<small *ngIf="j.visit_no > 1"> · visit {{ j.visit_no }}</small></td>
+            <td>{{ j.case_number }}</td><td>{{ j.case_type }}</td>
+            <td>{{ j.site_code }} {{ j.site_name }}</td><td>{{ j.serial_no }}</td>
+            <td><span class="pill">{{ j.status }}</span></td>
+            <td><button (click)="open(j.id)">Open</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>My stock (spare check)</h3>
+        <p *ngIf="!stock.length" class="hint">No stock at your location. Stock comes with Inventory (Phase 9).</p>
+        <table *ngIf="stock.length">
+          <thead><tr><th>Part code</th><th>Description</th><th>On hand</th></tr></thead>
+          <tbody><tr *ngFor="let s of stock"><td>{{ s.part_code }}</td><td>{{ s.product_description }}</td><td>{{ s.quantity_on_hand }}</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Exceptional cases in my area</h3>
+        <p class="hint">You may visit these before a service appointment exists, then fill the report.</p>
+        <p *ngIf="!exceptional.length" class="hint">None.</p>
+        <table *ngIf="exceptional.length">
+          <tbody>
+            <tr *ngFor="let c of exceptional">
+              <td>{{ c.case_number }}</td><td>{{ c.site_code }} {{ c.site_name }}</td><td>{{ c.reported_serial_no || '—' }}</td>
+              <td><button (click)="visitWithoutSa(c)" [disabled]="busy">Record visit</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ================= DISPATCH BOARD (SCH) ================= -->
+  <div class="card" *ngIf="tab === 'board'">
+    <div class="row between">
+      <h3>Dispatch board</h3>
+      <label class="check"><input type="checkbox" [(ngModel)]="boardOpenOnly" (change)="load()" /> Open visits only</label>
+    </div>
+    <p *ngIf="!board.length" class="hint">No visits.</p>
+    <table *ngIf="board.length">
+      <thead><tr><th>Visit</th><th>Case</th><th>Type</th><th>Site</th><th>Circle</th><th>Engineer</th><th>Status</th><th>Assign / re-assign</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let v of board">
+          <td>{{ v.appointment_number }}<small *ngIf="v.visit_no > 1"> · visit {{ v.visit_no }}</small></td>
+          <td>{{ v.case_number }}</td><td>{{ v.case_type }}</td><td>{{ v.site_code }} {{ v.site_name }}</td><td>{{ v.circle_name }}</td>
+          <td>{{ v.engineer_name || '—' }}</td>
+          <td><span class="pill" [class.warn]="statusIs(v, 'UNASSIGNED')">{{ v.status }}</span></td>
+          <td>
+            <div class="row" *ngIf="statusIs(v, 'UNASSIGNED', 'SCHEDULED', 'DISPATCHED')">
+              <select [(ngModel)]="assignTo[v.id]">
+                <option [ngValue]="undefined">Engineer…</option>
+                <option *ngFor="let e of engineers" [ngValue]="e.user_id">{{ e.name }} ({{ e.open_jobs }} open)</option>
+              </select>
+              <button class="primary" (click)="assign(v)" [disabled]="busy">Assign</button>
+            </div>
+          </td>
+          <td><button (click)="open(v.id)">Open</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ================= 2ND VISIT APPROVALS (SCH → Zonal Head) ================= -->
+  <div class="card" *ngIf="tab === 'revisits'">
+    <h3>2nd visit requests waiting for you</h3>
+    <p class="hint">The SCH approves first, then the Zonal Head. After that the 2nd visit is created and Customer Care is told.</p>
+    <p *ngIf="!revisits.length" class="hint">Nothing waiting.</p>
+    <table *ngIf="revisits.length">
+      <thead><tr><th>Visit</th><th>Case</th><th>Engineer</th><th>Reason</th><th>Whose issue</th><th>Step</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let v of revisits">
+          <td>{{ v.appointment_number }}</td><td>{{ v.case_number }}</td><td>{{ v.engineer_name }}</td>
+          <td>{{ v.not_done_reason }}</td><td>{{ v.issue_owner }}</td><td><span class="pill">{{ v.revisit_status }}</span></td>
+          <td class="acts">
+            <button class="primary" (click)="decide(v, true)" [disabled]="busy">Approve</button>
+            <button (click)="decide(v, false)" [disabled]="busy">Reject</button>
+            <button (click)="open(v.id)">Open</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ================= VISIT DETAIL ================= -->
+  <div class="card" *ngIf="tab === 'review'">
+    <p class="hint">Completed visits waiting for your decision on the work and the claim.</p>
+    <p *ngIf="!toReview.length" class="hint">Nothing to review.</p>
+    <table *ngIf="toReview.length">
+      <thead><tr><th>Visit</th><th>Case</th><th>Engineer</th><th>Completed</th><th>Pay-out</th><th>Claim</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let v of toReview">
+          <td>{{ v.appointment_number }}<small *ngIf="v.round_no > 1"> · round {{ v.round_no }}</small></td><td>{{ v.case_number }} <small>{{ v.case_type }}</small></td>
+          <td>{{ v.engineer_name }}</td><td>{{ v.actual_end }}</td><td>{{ v.payout_type }}</td><td><span class="pill">{{ v.claim_status }}</span></td>
+          <td><button (click)="open(v.id)">Review</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <ng-container *ngIf="tab === 'claims'">
+    <div class="card">
+      <h3>My visit claims</h3>
+      <p *ngIf="!claims.visits.length" class="hint">No finished visits yet.</p>
+      <table *ngIf="claims.visits.length">
+        <thead><tr><th>Visit</th><th>Case</th><th>Visit status</th><th>Work review</th><th>Pay-out</th><th>Claim</th><th>With</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of claims.visits">
+            <td>{{ c.appointment_number }}</td><td>{{ c.case_number }}</td><td>{{ c.status }}</td>
+            <td>{{ c.service_review_status || '—' }}</td><td>{{ c.payout_type || '—' }}</td>
+            <td><span class="pill">{{ c.claim_status }}</span> <small *ngIf="c.claim_expense_number">{{ c.claim_expense_number }}</small> <small *ngIf="c.sap_document_no">SAP {{ c.sap_document_no }}</small></td>
+            <td>{{ c.waiting_with || '—' }}</td>
+            <td><button (click)="open(c.id)">Open</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>My expenses</h3>
+      <p *ngIf="!claims.expenses.length" class="hint">No expenses.</p>
+      <table *ngIf="claims.expenses.length">
+        <thead><tr><th>Expense</th><th>For</th><th>Amount</th><th>Status</th><th>With</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let e of claims.expenses">
+            <td>{{ e.expense_number }}</td><td>{{ e.expense_purpose || e.expense_type }}</td><td>{{ e.claimed_amount || e.total_expense }}</td>
+            <td><span class="pill">{{ e.status }}</span> <small *ngIf="e.sap_document_no">SAP {{ e.sap_document_no }}</small></td><td>{{ e.waiting_with || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+
+  <div class="card detail" *ngIf="visit">
+    <div class="row between">
+      <h3>Visit {{ visit.appointment_number }} <small *ngIf="visit.visit_no > 1">(visit {{ visit.visit_no }}{{ visit.is_chargeable ? ', chargeable' : '' }})</small></h3>
+      <button class="link" (click)="visit = null">Close</button>
+    </div>
+    <div class="facts">
+      <div><b>Case</b> {{ visit.case_number }} · {{ visit.case_type }} · {{ visit.case_stage }}</div>
+      <div><b>Site</b> {{ visit.site_code }} {{ visit.site_name }} · {{ visit.circle_name }} · {{ visit.account_name }}</div>
+      <div><b>Asset</b> {{ visit.serial_no || '—' }} {{ visit.asset_part_code }}</div>
+      <div><b>Caller</b> {{ visit.caller_name }} {{ visit.caller_mobile }}</div>
+      <div><b>Fault</b> {{ visit.fault || visit.subject }}</div>
+      <div><b>Status</b> {{ visit.status }} · <b>Claim</b> {{ visit.claim_status }} <span *ngIf="visit.revisit_status"> · <b>2nd visit</b> {{ visit.revisit_status }}</span></div>
+      <div *ngIf="visit.service_review_status || visit.payout_type">
+        <b>Work review</b> {{ visit.service_review_status || '—' }}<i *ngIf="visit.service_review_remarks"> ({{ visit.service_review_remarks }})</i>
+        · <b>Pay-out</b> {{ visit.payout_type || '—' }}
+        <span *ngIf="visit.payout?.waiting_with"> · claim waiting with {{ visit.payout.waiting_with }}</span>
+        <span *ngIf="visit.claim_expense"> · expense {{ visit.claim_expense.expense_number }} ({{ visit.claim_expense.status }})</span>
+        <span *ngIf="visit.sap_document_no"> · SAP {{ visit.sap_document_no }}</span>
+      </div>
+      <div *ngIf="visit.work_done"><b>Work done</b> {{ visit.work_done }}</div>
+      <div *ngIf="visit.not_done_reason"><b>Not finished because</b> {{ visit.not_done_reason }} <span *ngIf="visit.issue_owner">({{ visit.issue_owner }})</span></div>
+      <div *ngIf="visit.report_attachment_id"><b>Service report</b> <button class="link" (click)="viewPhoto(visit.report_attachment_id)">View photo</button> · signed by {{ visit.customer_rep_name || '—' }}</div>
+    </div>
+
+    <table *ngIf="visit.parts?.length">
+      <thead><tr><th>Part used</th><th>Qty</th><th>Faulty serial</th><th>Fitted serial</th></tr></thead>
+      <tbody><tr *ngFor="let p of visit.parts"><td>{{ p.part_code }} {{ p.product_description }}</td><td>{{ p.quantity }}</td><td>{{ p.faulty_serial_no }}</td><td>{{ p.fitted_serial_no }}</td></tr></tbody>
+    </table>
+
+    <!-- engineer actions -->
+    <div class="row gap" *ngIf="isOpen && isMine && !mode">
+      <button (click)="startMode('phone')">Fixed on phone</button>
+      <button class="primary" (click)="startMode('complete')">Visit report – completed</button>
+      <button (click)="startMode('notdone')">Not finished</button>
+      <button *ngIf="isPmVisit" (click)="startMode('fault')">Fault found during PM</button>
+    </div>
+
+    <div class="sub-form" *ngIf="mode === 'fault'">
+      <h4>Fault found during PM</h4>
+      <p class="hint">A new linked case is opened for the fault and given to you. This PM visit stays open – finish it as usual.</p>
+      <div class="grid">
+        <label class="wide">Fault found *<input [(ngModel)]="form.fault_subject" /></label>
+        <label>Serial no. of faulty unit (if not the site's main asset)<input [(ngModel)]="form.fault_serial_no" /></label>
+        <label class="wide">Details<textarea rows="2" [(ngModel)]="form.fault_description"></textarea></label>
+      </div>
+      <div class="row gap"><button class="primary" (click)="faultFound()" [disabled]="busy">Open fault case</button><button (click)="mode = ''">Cancel</button></div>
+    </div>
+
+    <div class="sub-form" *ngIf="mode === 'phone'">
+      <h4>Fixed on phone (no site visit)</h4>
+      <label>What was done on the phone *<textarea rows="2" [(ngModel)]="form.remarks"></textarea></label>
+      <div class="row gap"><button class="primary" (click)="phoneFix()" [disabled]="busy">Close visit and case</button><button (click)="mode = ''">Cancel</button></div>
+    </div>
+
+    <div class="sub-form" *ngIf="mode === 'complete' || mode === 'notdone'">
+      <h4>{{ mode === 'complete' ? 'Visit report' : 'Visit not finished' }}</h4>
+      <div class="grid">
+        <ng-container *ngIf="mode === 'notdone'">
+          <label>Result *
+            <select [(ngModel)]="form.kind">
+              <option value="IN_COMPLETE">{{ lov.label('SA_STATUS', 'IN_COMPLETE') }}</option>
+              <option value="CANNOT_COMPLETE">{{ lov.label('SA_STATUS', 'CANNOT_COMPLETE') }}</option>
+            </select>
+          </label>
+          <label class="wide">Why not finished *<textarea rows="2" [(ngModel)]="form.reason"></textarea></label>
+          <label class="check" *ngIf="form.kind === 'IN_COMPLETE'"><input type="checkbox" [(ngModel)]="form.request_revisit" /> Ask for a 2nd visit</label>
+          <label *ngIf="form.kind === 'IN_COMPLETE' && form.request_revisit">Whose issue *
+            <select [(ngModel)]="form.issue_owner">
+              <option value="">Choose…</option>
+              <option *ngFor="let o of lov.items('ISSUE_OWNER')" [value]="o.code">{{ o.label }}</option>
+            </select>
+          </label>
+        </ng-container>
+        <label class="wide">Work done {{ mode === 'complete' ? '*' : '' }}<textarea rows="2" [(ngModel)]="form.work_done"></textarea></label>
+        <label *ngIf="mode === 'complete'">Customer representative who signed *<input [(ngModel)]="form.customer_rep_name" /></label>
+        <label>Photo of signed service report {{ mode === 'complete' ? '*' : '' }}
+          <span class="cam">📷 Take photo<input type="file" accept="image/*" capture="environment" (change)="pickPhoto($event)" /></span>
+          <input type="file" accept="image/*,application/pdf" (change)="pickPhoto($event)" />
+          <small *ngIf="photoId" class="okText">Uploaded: {{ photoName }}</small>
+        </label>
+      </div>
+
+      <h4>Parts used</h4>
+      <p class="hint">Recorded with the visit and taken out of your own stock (oldest first).</p>
+      <div class="part" *ngFor="let p of parts; let i = index">
+        <input [(ngModel)]="p.part_code" placeholder="Part code" />
+        <input type="number" min="1" [(ngModel)]="p.quantity" placeholder="Qty" />
+        <input [(ngModel)]="p.faulty_serial_no" placeholder="Faulty serial (removed)" />
+        <input [(ngModel)]="p.fitted_serial_no" placeholder="Fitted serial (new)" />
+        <button (click)="removePart(i)">✕</button>
+      </div>
+      <button (click)="addPart()">+ Add part</button>
+
+      <div class="row gap">
+        <button class="primary" *ngIf="mode === 'complete'" (click)="complete()" [disabled]="busy">Submit report</button>
+        <button class="primary" *ngIf="mode === 'notdone'" (click)="notDone()" [disabled]="busy">Save</button>
+        <button (click)="mode = ''">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Phase 6.1: SCH decides the work and the claim -->
+    <div class="sub-form" *ngIf="canReview">
+      <h4>Review this visit</h4>
+      <div class="grid">
+        <label>Claim
+          <select [(ngModel)]="review.claim">
+            <option value="PAY">Payable – send the claim on</option>
+            <option value="NON_PAYABLE">{{ lov.label('SA_CLAIM_STATUS', 'NON_PAYABLE') }} – accept the work, no payment</option>
+          </select>
+        </label>
+        <label class="wide">Remarks <span class="hint">(required for Non Payable or Reject)</span><textarea rows="2" [(ngModel)]="review.remarks"></textarea></label>
+      </div>
+      <div class="row gap">
+        <button class="primary" (click)="decideVisit('ACCEPT')" [disabled]="busy">Accept work</button>
+        <button (click)="decideVisit('REJECT')" [disabled]="busy">Reject – engineer to resubmit</button>
+      </div>
+    </div>
+
+    <!-- engineer: correct and resubmit a rejected visit -->
+    <div class="sub-form" *ngIf="canResubmit">
+      <h4>Rejected by SCH – correct and resubmit</h4>
+      <div class="grid">
+        <label class="wide">Corrected work done<textarea rows="2" [(ngModel)]="claimForm.work_done"></textarea></label>
+        <label>New report photo (optional)<input type="file" accept="image/*,application/pdf" (change)="pickPhoto($event)" /><small *ngIf="photoId" class="okText">Uploaded: {{ photoName }}</small></label>
+        <label class="wide">Remarks<textarea rows="2" [(ngModel)]="claimForm.remarks"></textarea></label>
+      </div>
+      <button class="primary" (click)="resubmitVisit()" [disabled]="busy">Resubmit</button>
+    </div>
+
+    <!-- engineer: normal pay-out (job outside own circle) -->
+    <div class="sub-form" *ngIf="canNormalClaim">
+      <h4>Claim this visit in Expenses (normal pay-out)</h4>
+      <p class="hint">This job was outside your own circle, so the fixed pay-out does not apply.</p>
+      <div class="grid">
+        <label>Amount *<input type="number" min="1" [(ngModel)]="claimForm.amount" /></label>
+        <label>Expense date<input type="date" [(ngModel)]="claimForm.expense_date" /></label>
+        <label class="wide">What for (travel, stay …) *<textarea rows="2" [(ngModel)]="claimForm.description"></textarea></label>
+      </div>
+      <button class="primary" (click)="normalClaim()" [disabled]="busy">Raise claim</button>
+    </div>
+
+    <h4>History</h4>
+    <ul class="hist"><li *ngFor="let h of visit.history">{{ h.changed_at }} · {{ h.field_name }}: {{ h.old_value || '—' }} → {{ h.new_value }} · {{ h.changed_by }} <i *ngIf="h.remarks">({{ h.remarks }})</i></li></ul>
+  </div>
+</section>

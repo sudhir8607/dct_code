@@ -1,0 +1,207 @@
+<section class="cr">
+  <header class="cr-head">
+    <div>
+      <h2>Case Registration</h2>
+      <p class="sub">Call Centre: verify the product, follow the checklist, then fix on phone, save as draft, or register the case.</p>
+    </div>
+    <nav class="tabs">
+      <button *ngIf="canCall" [class.on]="tab === 'call'" (click)="setTab('call')">New call</button>
+      <button *ngIf="canDrafts" [class.on]="tab === 'drafts'" (click)="setTab('drafts')">Draft complaints</button>
+      <button *ngIf="canExceptional" [class.on]="tab === 'exceptional'" (click)="setTab('exceptional')">Exceptional cases</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <!-- ===================== NEW CALL ===================== -->
+  <ng-container *ngIf="tab === 'call'">
+    <div class="card">
+      <h3>Step 1 · Find the product or site</h3>
+      <div class="row">
+        <input [(ngModel)]="q" placeholder="Serial number (sticker on product) or Site ID" (keyup.enter)="search()" />
+        <button class="primary" (click)="search()" [disabled]="busy || q.trim().length < 2">Search</button>
+      </div>
+
+      <div *ngIf="found && !asset && !site" class="results">
+        <p *ngIf="!found.assets.length && !found.sites.length" class="hint">Nothing found. Create the asset or the site below.</p>
+        <table *ngIf="found.assets.length">
+          <thead><tr><th>Serial no.</th><th>Part code</th><th>Customer</th><th>Site</th><th>Circle</th><th>Warranty</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let a of found.assets">
+              <td>{{ a.serial_no }}</td><td>{{ a.part_code }}</td><td>{{ a.account_name }}</td>
+              <td>{{ a.site_code }} {{ a.site_name }}</td><td>{{ a.circle_name }}</td>
+              <td><span class="pill" [class.good]="a.warranty_status === 'Under Warranty'" [class.bad]="a.warranty_status !== 'Under Warranty'">{{ a.warranty_status }}</span></td>
+              <td><button (click)="pickAsset(a)">Select</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <table *ngIf="found.sites.length">
+          <thead><tr><th>Site ID</th><th>Site name</th><th>Customer</th><th>Circle</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of found.sites">
+              <td>{{ s.site_code }}</td><td>{{ s.site_name }}</td><td>{{ s.account_name }}</td><td>{{ s.circle_name }}</td>
+              <td><button (click)="pickSite(s)">Select site</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="row gap">
+          <button (click)="showAssetForm = !showAssetForm; showSiteForm = false">+ Asset not found – create it</button>
+          <button (click)="showSiteForm = !showSiteForm; showAssetForm = false">+ Site not found – create it</button>
+        </div>
+        <p class="hint">Call Centre can create assets and sites for RJIL only. For other customers, ask the SCH.</p>
+      </div>
+
+      <!-- Manual Asset Creation Form -->
+      <div class="sub-form" *ngIf="showAssetForm">
+        <h4>Manual Asset Creation Form</h4>
+        <p class="hint">Verify the product with a photo of the sticker before creating it.</p>
+        <div class="grid">
+          <label>Serial number *<input [(ngModel)]="newAsset.serial_no" /></label>
+          <label>Part code *
+            <select [(ngModel)]="newAsset.part_code_id"><option [ngValue]="undefined">Choose…</option>
+              <option *ngFor="let p of opts.products" [ngValue]="p.id">{{ p.part_code }} – {{ p.product_description }}</option></select>
+          </label>
+          <label>Customer *
+            <select [(ngModel)]="newAsset.account_id"><option [ngValue]="undefined">Choose…</option>
+              <option *ngFor="let a of opts.accounts" [ngValue]="a.id">{{ a.account_name }}</option></select>
+          </label>
+          <label>Circle *
+            <select [(ngModel)]="newAsset.circle_id"><option [ngValue]="undefined">Choose…</option>
+              <option *ngFor="let c of opts.circles" [ngValue]="c.id">{{ c.circle_name }} ({{ c.bp_code }})</option></select>
+          </label>
+          <label>Purchase / dispatch date *<input type="date" [(ngModel)]="newAsset.purchase_date" /></label>
+          <label>Install date<input type="date" [(ngModel)]="newAsset.install_date" /></label>
+          <label>Warranty from dispatch (months) *<input type="number" [(ngModel)]="newAsset.warranty_from_dod_months" /></label>
+          <label>Warranty from install (months) *<input type="number" [(ngModel)]="newAsset.warranty_from_install_months" /></label>
+        </div>
+        <div class="row gap"><button class="primary" (click)="saveAsset()" [disabled]="busy">Create asset</button><button (click)="showAssetForm = false">Cancel</button></div>
+      </div>
+
+      <!-- New site -->
+      <div class="sub-form" *ngIf="showSiteForm">
+        <h4>New site</h4>
+        <div class="grid">
+          <label>Customer *
+            <select [(ngModel)]="newSite.account_id"><option [ngValue]="undefined">Choose…</option>
+              <option *ngFor="let a of opts.accounts" [ngValue]="a.id">{{ a.account_name }}</option></select>
+          </label>
+          <label>Site ID *<input [(ngModel)]="newSite.site_id" /></label>
+          <label>Site name *<input [(ngModel)]="newSite.site_name" /></label>
+          <label>Circle *
+            <select [(ngModel)]="newSite.circle_id"><option [ngValue]="undefined">Choose…</option>
+              <option *ngFor="let c of opts.circles" [ngValue]="c.id">{{ c.circle_name }}</option></select>
+          </label>
+          <label class="wide">Address<input [(ngModel)]="newSite.site_address" /></label>
+        </div>
+        <div class="row gap"><button class="primary" (click)="saveSite()" [disabled]="busy">Create site</button><button (click)="showSiteForm = false">Cancel</button></div>
+      </div>
+
+      <!-- Picked -->
+      <div class="picked" *ngIf="asset || site">
+        <div *ngIf="asset">
+          <b>Asset {{ asset.serial_no }}</b> · {{ asset.part_code }} · {{ asset.account_name }} · {{ asset.circle_name || 'no circle' }}
+          <span class="pill" [class.good]="asset.warranty_status === 'Under Warranty'" [class.bad]="asset.warranty_status !== 'Under Warranty'">{{ asset.warranty_status }}</span>
+          <span class="pill good" *ngIf="asset.repeat_of">Repeat within 3 months of paid repair {{ asset.repeat_of.case_number }} – Job Warranty, no charge</span>
+        </div>
+        <div *ngIf="site && !asset">
+          <b>Site {{ site.site_code }}</b> · {{ site.site_name }} · {{ site.account_name }} · {{ site.circle_name }}
+          <label class="check"><input type="checkbox" [(ngModel)]="noSticker" /> Customer cannot give a verified serial number (log as Exceptional)</label>
+          <label *ngIf="noSticker">Serial number told by customer (if any)<input [(ngModel)]="reportedSerial" /></label>
+        </div>
+        <button class="link" (click)="clearPick()">Change</button>
+      </div>
+    </div>
+
+    <div class="card" *ngIf="decision">
+      <h3>Step 2 · Call details and checklist</h3>
+      <div class="grid">
+        <label>Call is about *
+          <select [(ngModel)]="callType"><option *ngFor="let c of opts.callTypes" [value]="c.code">{{ c.label }}</option></select>
+        </label>
+        <label>Caller name *<input [(ngModel)]="caller.name" /></label>
+        <label>Caller mobile *<input [(ngModel)]="caller.mobile" /></label>
+        <label>District / city<input [(ngModel)]="checklist['district_city']" /></label>
+        <label class="wide">3. Fault / request observed by customer *<textarea rows="2" [(ngModel)]="checklist['fault_observed']"></textarea></label>
+      </div>
+
+      <div class="acc" *ngFor="let s of sections">
+        <button class="acc-head" (click)="openSection = openSection === s.title ? null : s.title">{{ openSection === s.title ? '▾' : '▸' }} {{ s.title }}</button>
+        <div class="grid" *ngIf="openSection === s.title">
+          <label *ngFor="let qq of s.qs">{{ qq[1] }}
+            <select *ngIf="qq[2]; else txt" [(ngModel)]="checklist[qq[0]]"><option value="">–</option><option *ngFor="let o of choices(qq[2])" [value]="o">{{ o }}</option></select>
+            <ng-template #txt><input [(ngModel)]="checklist[qq[0]]" /></ng-template>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" *ngIf="decision">
+      <h3>Step 3 · Outcome</h3>
+      <p class="decision">This will be a <b>{{ decision.type }}</b> case. {{ decision.note }}</p>
+      <label class="wide">Remarks<textarea rows="2" [(ngModel)]="remarks"></textarea></label>
+      <div class="row gap">
+        <ng-container *ngIf="decision.cmFault">
+          <button (click)="submit('ONLINE_SUPPORT')" [disabled]="busy">Fixed on phone – close (Online Support)</button>
+          <button (click)="submit('DRAFT')" [disabled]="busy">Not sure – save draft for engineer</button>
+        </ng-container>
+        <button class="primary" (click)="submit('REGISTER')" [disabled]="busy">Register case</button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ===================== DRAFTS ===================== -->
+  <div class="card" *ngIf="tab === 'drafts'">
+    <h3>Draft complaints waiting for the engineer</h3>
+    <p class="hint">CC connects the engineer on call. Accept to log the case formally, or ignore it (no case is logged).</p>
+    <p *ngIf="!drafts.length" class="hint">No drafts waiting.</p>
+    <table *ngIf="drafts.length">
+      <thead><tr><th>Draft no.</th><th>Site</th><th>Serial</th><th>Caller</th><th>Complaint</th><th>Engineer</th><th>Created</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let d of drafts">
+          <td>{{ d.pre_registration_number }}</td><td>{{ d.site_reference }}</td><td>{{ d.asset_serial_no }}</td>
+          <td>{{ d.caller_name }}<br /><small>{{ d.caller_mobile }}</small></td><td>{{ d.complaint_summary }}</td>
+          <td>{{ d.engineer_name || '—' }}</td><td>{{ d.created_at }}</td>
+          <td class="acts"><button class="primary" (click)="decide(d, 'ACCEPT')" [disabled]="busy">Accept</button><button (click)="decide(d, 'IGNORE')" [disabled]="busy">Ignore</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===================== EXCEPTIONAL ===================== -->
+  <div class="card" *ngIf="tab === 'exceptional'">
+    <h3>Exceptional cases – confirm the asset</h3>
+    <p class="hint">These cases were logged without a verified asset. Find the right asset; the case then becomes CM (under warranty) or Paid Repair.</p>
+    <p *ngIf="!exceptional.length" class="hint">Nothing waiting.</p>
+    <table *ngIf="exceptional.length">
+      <thead><tr><th>Case</th><th>Site</th><th>Customer</th><th>Serial told</th><th>Caller</th><th>Subject</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let c of exceptional">
+          <td>{{ c.case_number }}</td><td>{{ c.site_code }} {{ c.site_name }}</td><td>{{ c.account_name }}</td>
+          <td>{{ c.reported_serial_no || '—' }}</td><td>{{ c.caller_name }}</td><td>{{ c.subject }}</td>
+          <td class="acts"><button class="primary" (click)="startConfirm(c)">Confirm asset</button><button (click)="showHistory(c.id)">History</button></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="sub-form" *ngIf="confirming">
+      <h4>{{ confirming.case_number }} – find the verified asset</h4>
+      <div class="row"><input [(ngModel)]="confirmQ" placeholder="Serial number" (keyup.enter)="searchConfirm()" /><button (click)="searchConfirm()">Search</button></div>
+      <table *ngIf="confirmAssets.length">
+        <tbody>
+          <tr *ngFor="let a of confirmAssets">
+            <td>{{ a.serial_no }}</td><td>{{ a.account_name }}</td><td>{{ a.site_code }}</td><td>{{ a.warranty_status }}</td>
+            <td><button class="primary" (click)="confirm(a)" [disabled]="busy">Use this asset</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <button class="link" (click)="confirming = null">Cancel</button>
+    </div>
+
+    <div class="sub-form" *ngIf="history">
+      <h4>Case history</h4>
+      <ul><li *ngFor="let h of history">{{ h.changed_at }} · {{ h.field_name }}: {{ h.old_value || '—' }} → {{ h.new_value }} · {{ h.changed_by }} <i *ngIf="h.remarks">({{ h.remarks }})</i></li></ul>
+      <button class="link" (click)="history = null">Close</button>
+    </div>
+  </div>
+</section>

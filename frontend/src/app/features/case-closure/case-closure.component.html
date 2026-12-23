@@ -1,0 +1,105 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Case Closure</h2>
+      <p class="sub">Invoiced cases: documents → invoice. Not-invoiced cases: parts go to free-of-charge billing. Approved claims: post in SAP.</p>
+    </div>
+    <nav class="tabs">
+      <button *ngFor="let t of tabs" [class.on]="tab === t.key" (click)="setTab(t.key)">{{ t.label }}</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <!-- SCH: documents of cases to be invoiced -->
+  <div class="card" *ngIf="tab === 'documents'">
+    <p class="hint">Closed cases that must be invoiced (PM, Installation, Audit, Paid Repair). Track the signed documents until they are received; Commercial then invoices.</p>
+    <p *ngIf="!rows.length" class="hint">Nothing waiting for documents.</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Case</th><th>Type</th><th>Customer / site</th><th>Closed</th><th>Stage</th><th>Move to</th><th>Remarks</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let c of rows">
+          <td>{{ c.case_number }}</td><td>{{ c.case_type }}</td><td>{{ c.account_name }} · {{ c.site_code }}</td><td>{{ c.closed_at }}</td>
+          <td><span class="pill">{{ c.stage }}</span><div class="hint" *ngIf="c.document_remarks">{{ c.document_remarks }}</div></td>
+          <td>
+            <select [(ngModel)]="in('d' + c.id).stage">
+              <option value="">Choose…</option>
+              <option *ngFor="let s of docStages" [value]="s">{{ lov.label('CASE_STAGE', s) }}</option>
+            </select>
+          </td>
+          <td><input [(ngModel)]="in('d' + c.id).remarks" placeholder="e.g. courier no." /></td>
+          <td><button class="primary" (click)="setDoc(c)" [disabled]="busy">Save</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Commercial: invoice -->
+  <div class="card" *ngIf="tab === 'invoice'">
+    <p class="hint">Documents received. Enter the invoice number and date to mark the case Invoiced.</p>
+    <p *ngIf="!rows.length" class="hint">Nothing to invoice.</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Case</th><th>Type</th><th>Customer / site</th><th>SCH</th><th>Invoice no. *</th><th>Invoice date *</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let c of rows">
+          <td>{{ c.case_number }}</td><td>{{ c.case_type }}</td><td>{{ c.account_name }} · {{ c.site_code }}</td><td>{{ c.sch_name }}</td>
+          <td><input [(ngModel)]="in('i' + c.id).invoice_number" /></td>
+          <td><input type="date" [(ngModel)]="in('i' + c.id).invoice_date" /></td>
+          <td><button class="primary" (click)="invoice(c)" [disabled]="busy">Mark invoiced</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Commercial: FOC billing -->
+  <ng-container *ngIf="tab === 'foc'">
+    <p *ngIf="!rows.length" class="card hint">No resolved cases waiting for free-of-charge billing.</p>
+    <div class="card" *ngFor="let c of rows">
+      <div class="row between">
+        <h3>{{ c.case_number }} <small class="hint">{{ c.case_type }} · {{ c.account_name }} · {{ c.site_code }} · closed {{ c.closed_at }}</small></h3>
+        <span class="pill">{{ c.foc_status }}</span>
+      </div>
+      <table>
+        <thead><tr><th>Visit</th><th>Part</th><th>Qty</th><th>Fitted serial</th><th>Faulty serial</th></tr></thead>
+        <tbody><tr *ngFor="let p of c.parts"><td>{{ p.appointment_number }}</td><td>{{ p.part_code }} {{ p.part_name }}</td><td>{{ p.quantity }}</td><td>{{ p.fitted_serial_no }}</td><td>{{ p.faulty_serial_no }}</td></tr></tbody>
+      </table>
+      <div class="row gap">
+        <input [(ngModel)]="in('f' + c.id).document_no" placeholder="FOC billing document no. *" />
+        <button class="primary" (click)="focBilled(c)" [disabled]="busy">Mark FOC billed</button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- Finance: post approved claims in SAP -->
+  <ng-container *ngIf="tab === 'post'">
+    <div class="card">
+      <h3>Visit claims (fixed pay-out) approved by Finance</h3>
+      <p *ngIf="!post.visits.length" class="hint">Nothing to post.</p>
+      <table *ngIf="post.visits.length">
+        <thead><tr><th>Visit</th><th>Case</th><th>Engineer</th><th>Completed</th><th>SAP document no. *</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let v of post.visits">
+            <td>{{ v.appointment_number }}</td><td>{{ v.case_number }}</td><td>{{ v.engineer_name }}</td><td>{{ v.actual_end }}</td>
+            <td><input [(ngModel)]="in('visit' + v.id).sap_document_no" /></td>
+            <td><button class="primary" (click)="posted('visit', v)" [disabled]="busy">Posted in SAP</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Expenses approved by Finance</h3>
+      <p *ngIf="!post.expenses.length" class="hint">Nothing to post.</p>
+      <table *ngIf="post.expenses.length">
+        <thead><tr><th>Expense</th><th>Employee</th><th>For</th><th>Amount</th><th>SAP document no. *</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let e of post.expenses">
+            <td>{{ e.expense_number }}</td><td>{{ e.employee_name }}</td><td>{{ e.expense_purpose || e.expense_type }}</td><td>{{ e.claimed_amount || e.total_expense }}</td>
+            <td><input [(ngModel)]="in('expense' + e.id).sap_document_no" /></td>
+            <td><button class="primary" (click)="posted('expense', e)" [disabled]="busy">Posted in SAP</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</section>

@@ -1,0 +1,78 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>My Approvals</h2>
+      <p class="sub">Every approval in the system: expenses, pay-outs, vendor invoices, 2nd visits, Paid Repair quotes.</p>
+    </div>
+    <nav class="tabs">
+      <button [class.on]="tab === 'mine'" (click)="setTab('mine')">Waiting for me</button>
+      <button [class.on]="tab === 'requests'" (click)="setTab('requests')">My requests</button>
+      <button *ngIf="isAdmin" [class.on]="tab === 'all'" (click)="setTab('all')">All requests</button>
+      <button [class.on]="tab === 'rules'" (click)="setTab('rules')">Rules</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <div class="card" *ngIf="tab !== 'rules'">
+    <p *ngIf="!rows.length" class="hint">{{ tab === 'mine' ? 'Nothing is waiting for you.' : 'No requests.' }}</p>
+    <table *ngIf="rows.length">
+      <thead><tr><th>Request</th><th>Record</th><th>Raised by</th><th>Step</th><th>With</th><th>Status</th><th>Due</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let r of rows" [class.sel]="open?.id === r.id" [class.late]="+r.overdue">
+          <td>{{ r.rule_name }}<small *ngIf="r.round_no > 1"> · round {{ r.round_no }}</small></td>
+          <td>{{ r.record_label }}</td><td>{{ r.raised_by }}</td><td>{{ r.current_stage }}</td><td>{{ r.waiting_with || '—' }}</td>
+          <td><span class="pill">{{ r.status }}</span></td>
+          <td>{{ r.due_at || '—' }} <b *ngIf="+r.overdue" class="lateText">overdue</b></td>
+          <td><button (click)="view(r)">Open</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="row gap" *ngIf="tab === 'all' && isAdmin">
+      <button (click)="runReminders()" [disabled]="busy">Send reminders for overdue now</button>
+      <span class="hint">{{ reminderInfo || 'Reminders also go out on their own every 15 minutes.' }}</span>
+    </div>
+  </div>
+
+  <div class="card detail" *ngIf="open">
+    <div class="row between">
+      <h3>{{ open.rule_name }} – {{ open.record_label }}</h3>
+      <button class="link" (click)="open = null">Close</button>
+    </div>
+    <p class="hint">Raised by {{ open.raised_by }} · status {{ open.status }}<span *ngIf="open.waiting_with"> · waiting with {{ open.waiting_with }}</span><span *ngIf="open.remarks"> · "{{ open.remarks }}"</span></p>
+
+    <ol class="steps">
+      <li *ngFor="let s of open.steps" [class]="stepState(s)">
+        <b>{{ s.stage_name }}</b>
+        <span>{{ lov.label('APPROVER_KIND', s.approver_kind) }}<span *ngIf="s.profile_name">: {{ s.profile_name }}</span></span>
+      </li>
+    </ol>
+
+    <div *ngIf="canAct || canResubmit" class="actbox">
+      <label>Remarks <span class="hint">(required to reject or send back)</span><textarea rows="2" [(ngModel)]="remarks"></textarea></label>
+      <div class="row gap" *ngIf="canAct">
+        <button class="primary" (click)="act('APPROVE')" [disabled]="busy">Approve</button>
+        <button (click)="act('SEND_BACK')" [disabled]="busy">Send back</button>
+        <button class="danger" (click)="act('REJECT')" [disabled]="busy">Reject</button>
+      </div>
+      <div class="row gap" *ngIf="canResubmit"><button class="primary" (click)="resubmit()" [disabled]="busy">Resubmit</button></div>
+    </div>
+
+    <h4>Timeline</h4>
+    <ul class="hist">
+      <li *ngFor="let h of open.history">{{ h.acted_at }} · <b>{{ h.action }}</b> {{ h.step_name ? '(' + h.step_name + ')' : '' }} · {{ h.actor_name }}<span *ngIf="h.round_no > 1"> · round {{ h.round_no }}</span><i *ngIf="h.remarks"> – {{ h.remarks }}</i></li>
+    </ul>
+  </div>
+
+  <ng-container *ngIf="tab === 'rules'">
+    <div class="card" *ngFor="let t of rules">
+      <h3>{{ t.name }} <small class="hint">({{ t.code }})</small></h3>
+      <ol class="steps inline">
+        <li *ngFor="let s of t.steps" class="next"><b>{{ s.stage_name }}</b><span>{{ lov.label('APPROVER_KIND', s.approver_kind) }}<span *ngIf="s.profile_name">: {{ s.profile_name }}</span><span *ngIf="s.user_name">: {{ s.user_name }}</span></span></li>
+      </ol>
+      <p class="hint">If rejected: {{ t.on_reject }} · at the end: {{ t.notify_on_complete }} · reminder after {{ t.reminder_hours }} h · source: {{ t.source }}</p>
+    </div>
+    <p class="hint" *ngIf="isAdmin">Change rules on the <b>Approval Rules</b> and <b>Approval Steps</b> screens (Master menu).</p>
+  </ng-container>
+</section>

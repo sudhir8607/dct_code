@@ -1,0 +1,28 @@
+<div class="login-page">
+  <form class="login-card" (ngSubmit)="submit()" autocomplete="on">
+    <div class="brand">
+      <span class="mark">E</span>
+      <div>
+        <b>ENGAGE</b>
+        <small>DCT SERVICE SYSTEM</small>
+      </div>
+    </div>
+    <h1>Log in</h1>
+    <p class="hint">Use the user ID and password given by your administrator.</p>
+
+    <div class="banner info" *ngIf="info">{{ info }}</div>
+    <div class="banner error" *ngIf="error" role="alert">{{ error }}</div>
+
+    <label for="uid">User ID</label>
+    <input id="uid" name="userId" [(ngModel)]="userId" autocomplete="username" autofocus />
+
+    <label for="pw">Password</label>
+    <div class="pw">
+      <input id="pw" name="password" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="password" autocomplete="current-password" />
+      <button type="button" class="toggle" (click)="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+    </div>
+
+    <button type="submit" class="primary" [disabled]="busy">{{ busy ? 'Logging in…' : 'Log in' }}</button>
+    <p class="foot">Forgot your password? Ask your administrator to reset it.</p>
+  </form>
+</div>

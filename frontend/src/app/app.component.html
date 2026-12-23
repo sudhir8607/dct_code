@@ -1,0 +1,84 @@
+<router-outlet *ngIf="bare"></router-outlet>
+<div class="shell" *ngIf="!bare">
+  <div class="backdrop" *ngIf="menuOpen" (click)="menuOpen = false"></div>
+  <aside [class.open]="menuOpen">
+    <div class="brand">
+      <span class="mark">E</span>
+      <div>
+        <b>ENGAGE</b>
+        <small>TELECOM OPERATIONS ERP</small>
+      </div>
+    </div>
+
+    <div class="navtitle">WORKSPACE</div>
+    <a class="nav" routerLink="/dashboard" routerLinkActive="active">▦　Dashboard</a>
+    <a class="nav" routerLink="/m/approvals" routerLinkActive="active">✓　My Approvals</a>
+    <a class="nav" *ngFor="let m of toolModules" [routerLink]="['/m', m.key]" routerLinkActive="active">{{ m.key === 'reports' ? '📊' : m.key === 'sap_link' ? '⇄' : '🚀' }}　{{ m.label }}</a>
+
+    <div class="navtitle">BUSINESS MODULES</div>
+
+    <ng-container *ngIf="masterModules.length">
+    <button type="button" class="nav-group-btn" [class.open]="openGroup === 'master'" (click)="toggleGroup('master')">
+      <span>Master</span>
+      <span class="chev">{{ openGroup === 'master' ? '⌄' : '‹' }}</span>
+    </button>
+    <div class="nav-group-items" *ngIf="openGroup === 'master'">
+      <a class="nav sub-nav" *ngFor="let m of masterModules" [routerLink]="['/m', m.key]" routerLinkActive="active">
+        {{ m.label }}
+      </a>
+    </div>
+
+    </ng-container>
+    <ng-container *ngIf="callCenterModules.length">
+    <button type="button" class="nav-group-btn" [class.open]="openGroup === 'call_center'" (click)="toggleGroup('call_center')">
+      <span>Operations</span>
+      <span class="chev">{{ openGroup === 'call_center' ? '⌄' : '‹' }}</span>
+    </button>
+    <div class="nav-group-items" *ngIf="openGroup === 'call_center'">
+      <a class="nav sub-nav" *ngFor="let m of callCenterModules" [routerLink]="['/m', m.key]" routerLinkActive="active">
+        {{ m.label }}
+      </a>
+    </div>
+
+    </ng-container>
+    <ng-container *ngIf="inventoryModules.length">
+    <button type="button" class="nav-group-btn" [class.open]="openGroup === 'inventory'" (click)="toggleGroup('inventory')">
+      <span>Inventory</span>
+      <span class="chev">{{ openGroup === 'inventory' ? '⌄' : '‹' }}</span>
+    </button>
+    <div class="nav-group-items" *ngIf="openGroup === 'inventory'">
+      <a class="nav sub-nav" *ngFor="let m of inventoryModules" [routerLink]="['/m', m.key]" routerLinkActive="active">
+        {{ m.label }}
+      </a>
+    </div>
+
+    </ng-container>
+
+    <div class="sidefoot">
+      Signed in as <b>{{ auth.me()?.name }}</b><br>
+      {{ auth.me()?.profileName || 'No profile' }}
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <button type="button" class="menu-btn" (click)="menuOpen = !menuOpen" aria-label="Menu">☰</button>
+      <div class="title">
+        <span class="crumb">ENGAGE / {{ currentLabel }}</span>
+        <h2>{{ currentLabel }}</h2>
+      </div>
+      <div class="user">
+        <span class="who">{{ auth.me()?.name }}<small>{{ auth.me()?.profileName }}</small></span>
+        <engage-bell></engage-bell>
+        <a routerLink="/change-password" class="hdr-link">Change password</a>
+        <button type="button" class="hdr-btn" (click)="logout()">Log out</button>
+      </div>
+    </header>
+
+    <section [class.no-create]="!canCreateHere" [class.no-edit]="!canEditHere">
+      <div class="denied" *ngIf="deniedNotice">{{ deniedNotice }}</div>
+      <engage-import-panel *ngIf="showImport" [moduleKey]="currentKey" [moduleLabel]="currentLabel"></engage-import-panel>
+      <router-outlet *ngIf="!bare"></router-outlet>
+    </section>
+  </main>
+</div>

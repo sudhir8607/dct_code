@@ -1,0 +1,15 @@
+.imp { margin-bottom: 14px; }
+.imp-toggle { border: 1px solid #cdd6e2; background: #fff; color: #1f3b63; border-radius: 7px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.imp-box { margin-top: 10px; background: #fff; border: 1px solid #dfe6ee; border-radius: 10px; padding: 16px 18px; }
+h4 { margin: 0 0 8px; color: #1d2a3a; }
+ol { margin: 0 0 12px; padding-left: 20px; color: #4a5b70; font-size: 13px; line-height: 1.6; }
+a { color: #2c6cb0; cursor: pointer; text-decoration: underline; }
+.file input { font-size: 13px; }
+.msg { margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: #f3f6fa; color: #34465e; }
+.msg.ok { background: #e7f6ec; color: #1d6b36; }
+.msg.err { background: #fdecec; color: #a12626; }
+.msg.warn { background: #fff4e5; color: #8a5200; }
+.errs { margin-top: 10px; border-collapse: collapse; width: 100%; font-size: 12px; }
+.errs th, .errs td { border: 1px solid #e3e8ee; padding: 5px 8px; text-align: left; }
+.errs th { background: #f3f6fa; }
+.save { margin-top: 12px; border: 0; background: #1f3b63; color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }

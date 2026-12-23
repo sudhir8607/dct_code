@@ -1,0 +1,35 @@
+<div class="imp">
+  <button type="button" class="imp-toggle" (click)="open = !open">{{ open ? '✕ Close Excel upload' : '⇪ Excel upload' }}</button>
+
+  <div class="imp-box" *ngIf="open">
+    <h4>Upload {{ moduleLabel }} from Excel</h4>
+    <ol>
+      <li><a (click)="downloadTemplate()">Download the template</a> and fill one record per row. Columns with * are required. Linked columns accept names (e.g. account name, zone name, part code).</li>
+      <li>Choose the filled file (.xlsx or .csv). It is checked straight away; nothing is saved yet.</li>
+      <li>If there are no problems, press Save. If any row has a problem, nothing is saved.</li>
+    </ol>
+
+    <label class="file">
+      <input type="file" accept=".xlsx,.csv" (change)="pick($event)" [disabled]="busy" />
+    </label>
+
+    <div class="msg err" *ngIf="error">{{ error }}</div>
+    <div class="msg ok" *ngIf="done">{{ done }}</div>
+    <div class="msg" *ngIf="busy">Working…</div>
+
+    <ng-container *ngIf="result && !done">
+      <div class="msg" [class.ok]="!result.errors.length" [class.err]="result.errors.length">
+        {{ result.rows }} row(s) in file · {{ result.valid }} ready ·
+        {{ result.errors.length ? result.errors.length + ' problem(s) – fix the file and choose it again' : 'no problems' }}
+      </div>
+      <div class="msg warn" *ngIf="result.ignoredColumns?.length">Ignored unknown column(s): {{ result.ignoredColumns.join(', ') }}</div>
+      <table class="errs" *ngIf="result.errors.length">
+        <thead><tr><th>Excel row</th><th>Problem</th></tr></thead>
+        <tbody><tr *ngFor="let e of result.errors.slice(0, 200)"><td>{{ e.row }}</td><td>{{ e.message }}</td></tr></tbody>
+      </table>
+      <button type="button" class="save" *ngIf="!result.errors.length && result.valid" [disabled]="busy" (click)="send('save')">
+        Save {{ result.valid }} record(s)
+      </button>
+    </ng-container>
+  </div>
+</div>

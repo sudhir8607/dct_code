@@ -1,0 +1,238 @@
+<section class="ap">
+  <header class="ap-head">
+    <div>
+      <h2>Inventory</h2>
+      <p class="sub">Product request → transfer with challan → receiver confirms → stock moves. Parts used on a visit come out of the engineer's stock; oldest stock goes first.</p>
+    </div>
+    <nav class="tabs wrap">
+      <button [class.on]="tab === 'stock'" (click)="setTab('stock')">Stock</button>
+      <button [class.on]="tab === 'requests'" (click)="setTab('requests')">Requests</button>
+      <button [class.on]="tab === 'transfers'" (click)="setTab('transfers')">Transfers</button>
+      <button *ngIf="storePlaces.length" [class.on]="tab === 'grn'" (click)="setTab('grn')">GRN</button>
+      <button *ngIf="isStoreHead" [class.on]="tab === 'levels'" (click)="setTab('levels')">MSL / HSL</button>
+      <button *ngIf="isStoreHead" [class.on]="tab === 'places'" (click)="setTab('places')">Stock places</button>
+      <button [class.on]="tab === 'moves'" (click)="setTab('moves')">Movements</button>
+      <button [class.on]="tab === 'pcr'" (click)="setTab('pcr')">Part code changes</button>
+    </nav>
+  </header>
+
+  <div class="msg err" *ngIf="error">{{ error }}</div>
+  <div class="msg ok" *ngIf="done">{{ done }}</div>
+
+  <div class="row gap" *ngIf="['stock', 'levels', 'moves'].includes(tab)">
+    <label>Place
+      <select [(ngModel)]="placeId" (change)="load()">
+        <option value="">{{ tab === 'levels' ? 'Choose…' : 'All my places' }}</option>
+        <option *ngFor="let p of (isStoreHead ? allPlaces : places)" [value]="p.id">{{ p.name }}</option>
+      </select>
+    </label>
+    <label *ngIf="tab === 'moves'">Part code <input [(ngModel)]="partFilter" (change)="load()" /></label>
+    <button *ngIf="tab === 'stock' && isStoreHead" (click)="newAdjust()">Opening stock / adjustment</button>
+  </div>
+
+  <!-- stock -->
+  <ng-container *ngIf="tab === 'stock'">
+    <div class="card" *ngIf="stock.incoming.length">
+      <h3>On the way to you</h3>
+      <table><thead><tr><th>Transfer</th><th>From</th><th>To</th><th>Sent</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let t of stock.incoming"><td>{{ t.transfer_number }}<br /><small>challan {{ t.challan_number }}</small></td><td>{{ t.from_name }}</td><td>{{ t.to_name }}</td><td>{{ t.dispatched_at }}</td>
+          <td><button class="primary" (click)="tab = 'transfers'; openTransfer(t)">Confirm receipt</button></td></tr></tbody></table>
+    </div>
+    <div class="card">
+      <p *ngIf="!stock.stock.length" class="hint">No stock.</p>
+      <table *ngIf="stock.stock.length">
+        <thead><tr><th>Place</th><th>Part code</th><th>Description</th><th>Condition</th><th>Qty</th><th>Oldest since</th></tr></thead>
+        <tbody><tr *ngFor="let s of stock.stock"><td>{{ s.place_name }}</td><td>{{ s.part_code }} <small *ngIf="+s.is_serialized">(serial)</small></td><td>{{ s.product_description }}</td>
+          <td><span class="pill" [class.bad]="s.stock_status !== 'OK'">{{ s.stock_status }}</span></td><td>{{ +s.qty }}</td><td>{{ s.oldest }}</td>
+          <td><button *ngIf="canReturn(s)" (click)="returnFaulty(s)" [disabled]="busy">Return faulty</button></td></tr></tbody>
+      </table>
+      <details *ngIf="stock.serials.length"><summary>Serial numbers ({{ stock.serials.length }})</summary>
+        <table><tbody><tr *ngFor="let s of stock.serials"><td>{{ s.place_name }}</td><td>{{ s.part_code }}</td><td>{{ s.serial_no }}</td><td>{{ s.stock_status }}</td><td>{{ s.received_at }}</td></tr></tbody></table>
+      </details>
+    </div>
+  </ng-container>
+
+  <!-- requests -->
+  <ng-container *ngIf="tab === 'requests'">
+    <div class="row gap">
+      <button class="primary" (click)="newRequest()" *ngIf="places.length">+ New product request</button>
+      <label>Show <select [(ngModel)]="box" (change)="detail = null; load()"><option value="mine">Raised by my place</option><option value="to_me">Sent to my place</option><option *ngIf="isStoreHead" value="all">All</option></select></label>
+    </div>
+    <div class="card detail" *ngIf="form?.kind === 'pr'">
+      <div class="row between"><h3>New product request</h3><button class="link" (click)="form = null">Close</button></div>
+      <div class="row gap wrap">
+        <label>For *<select [(ngModel)]="form.location_id"><option *ngFor="let p of places" [value]="p.id">{{ p.name }}</option></select></label>
+        <label>Goes to<input [value]="supplierName(form.location_id)" disabled /></label>
+        <label>Needed by<input type="date" [(ngModel)]="form.needed_by" /></label>
+        <label class="chk"><input type="checkbox" [(ngModel)]="form.is_urgent" /> Urgent</label>
+      </div>
+      <table><thead><tr><th>Part code</th><th>Qty</th></tr></thead>
+        <tbody><tr *ngFor="let l of form.lines"><td><input [(ngModel)]="l.part_code" /></td><td><input type="number" min="1" [(ngModel)]="l.qty" style="width:80px" /></td></tr></tbody></table>
+      <button (click)="addLine()">+ Add part</button>
+      <label class="actbox">Remarks<textarea rows="2" [(ngModel)]="form.remarks"></textarea></label>
+      <button class="primary" (click)="saveRequest()" [disabled]="busy">Send request</button>
+    </div>
+    <div class="card" *ngIf="!form">
+      <p *ngIf="!rows.length" class="hint">No requests.</p>
+      <table *ngIf="rows.length">
+        <thead><tr><th>Request</th><th>For</th><th>From</th><th>Raised</th><th>Status</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let r of rows" [class.sel]="detail?.id === r.id" [class.late]="+r.is_urgent">
+          <td>{{ r.request_number }} <span class="pill bad" *ngIf="+r.is_urgent">Urgent</span><span class="pill" *ngIf="+r.is_auto">System (MSL)</span></td>
+          <td>{{ r.requester_name }}</td><td>{{ r.supplier_name }}</td><td>{{ r.requested_at }}<br /><small>{{ r.raised_by }}</small></td><td><span class="pill">{{ r.status }}</span></td>
+          <td><button (click)="openRequest(r)">Open</button></td></tr></tbody>
+      </table>
+    </div>
+    <div class="card detail" *ngIf="detail && tab === 'requests' && !form">
+      <div class="row between"><h3>{{ detail.request_number }} – {{ detail.requester_name }} ← {{ detail.supplier_name }}</h3><button class="link" (click)="detail = null">Close</button></div>
+      <p><span class="pill">{{ detail.status }}</span> <span *ngIf="detail.reject_reason"> · rejected: {{ detail.reject_reason }}</span> <span *ngIf="detail.remarks"> · {{ detail.remarks }}</span></p>
+      <table>
+        <thead><tr><th>Part</th><th>Asked</th><th>Sent</th><th>Received</th><th *ngIf="isSupplier(detail) && openStatus(detail)">Send now</th><th *ngIf="isSupplier(detail) && openStatus(detail)">Serial nos.</th></tr></thead>
+        <tbody><tr *ngFor="let l of detail.lines"><td>{{ l.part_code }} <small>{{ l.product_description }}</small></td><td>{{ +l.requested_qty }}</td><td>{{ +l.issued_qty }}</td><td>{{ +l.received_qty }}</td>
+          <td *ngIf="isSupplier(detail) && openStatus(detail)"><input type="number" min="0" [(ngModel)]="send[l.id].qty" style="width:70px" /></td>
+          <td *ngIf="isSupplier(detail) && openStatus(detail)"><input *ngIf="+l.is_serialized" [(ngModel)]="send[l.id].serials" placeholder="blank = oldest" /></td></tr></tbody>
+      </table>
+      <div class="row gap wrap" *ngIf="isSupplier(detail) && openStatus(detail)">
+        <label>Courier<input [(ngModel)]="detail.courier" /></label><label>Tracking no.<input [(ngModel)]="detail.tracking" /></label>
+        <button class="primary" (click)="sendForRequest()" [disabled]="busy">Send – make transfer and challan</button>
+        <button class="danger" *ngIf="detail.status === lov.label('PR_STATUS', 'OPEN')" (click)="rejectRequest()">Reject</button>
+      </div>
+      <button *ngIf="isRequester(detail) && detail.status === lov.label('PR_STATUS', 'OPEN')" (click)="cancelRequest()">Cancel request</button>
+      <h4 *ngIf="detail.transfers.length">Transfers</h4>
+      <ul class="hist"><li *ngFor="let t of detail.transfers">{{ t.transfer_number }} · challan {{ t.challan_number }} · {{ t.status }} · sent {{ t.dispatched_at }} <button class="link" (click)="challan(t.id)">challan</button></li></ul>
+    </div>
+  </ng-container>
+
+  <!-- transfers -->
+  <ng-container *ngIf="tab === 'transfers'">
+    <div class="row gap">
+      <button (click)="newTransfer()" *ngIf="places.length">+ Send without a request</button>
+      <label>Show <select [(ngModel)]="box" (change)="detail = null; load()"><option value="in">Coming to me</option><option value="out">Sent by me</option><option *ngIf="isStoreHead" value="all">All</option></select></label>
+    </div>
+    <div class="card detail" *ngIf="form?.kind === 'pt'">
+      <div class="row between"><h3>Send stock</h3><button class="link" (click)="form = null">Close</button></div>
+      <div class="row gap wrap">
+        <label>From *<select [(ngModel)]="form.from_location_id"><option *ngFor="let p of places" [value]="p.id">{{ p.name }}</option></select></label>
+        <label>To (place id) *<select [(ngModel)]="form.to_location_id"><option value="">Choose…</option><option *ngFor="let p of (isStoreHead ? allPlaces : places)" [value]="p.id">{{ p.name }}</option></select></label>
+        <label>Courier<input [(ngModel)]="form.courier" /></label><label>Tracking no.<input [(ngModel)]="form.tracking_number" /></label>
+      </div>
+      <table><thead><tr><th>Part code</th><th>Qty</th><th>Serial nos.</th></tr></thead>
+        <tbody><tr *ngFor="let l of form.lines"><td><input [(ngModel)]="l.part_code" /></td><td><input type="number" min="1" [(ngModel)]="l.qty" style="width:80px" /></td><td><input [(ngModel)]="l.serials" placeholder="for serial items" /></td></tr></tbody></table>
+      <button (click)="addLine()">+ Add part</button> <button class="primary" (click)="saveTransfer()" [disabled]="busy">Send</button>
+    </div>
+    <div class="card" *ngIf="!form">
+      <p *ngIf="!rows.length" class="hint">No transfers.</p>
+      <table *ngIf="rows.length">
+        <thead><tr><th>Transfer</th><th>From → To</th><th>Request</th><th>Sent</th><th>Status</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let t of rows" [class.sel]="detail?.id === t.id">
+          <td>{{ t.transfer_number }}<br /><small>challan {{ t.challan_number }}{{ t.transfer_kind === 'FAULTY' ? ' · faulty' : '' }}</small></td><td>{{ t.from_name }} → {{ t.to_name }}</td><td>{{ t.request_number || '—' }}</td>
+          <td>{{ t.dispatched_at }}<br /><small>{{ t.courier }} {{ t.tracking_number }}</small></td><td><span class="pill">{{ t.status }}</span></td>
+          <td><button (click)="openTransfer(t)">Open</button> <button class="link" (click)="challan(t.id)">Challan</button></td></tr></tbody>
+      </table>
+    </div>
+    <div class="card detail" *ngIf="detail && tab === 'transfers' && !form">
+      <div class="row between"><h3>{{ detail.transfer_number }} – {{ detail.from_name }} → {{ detail.to_name }}</h3><button class="link" (click)="detail = null">Close</button></div>
+      <p><span class="pill">{{ detail.status }}</span> · challan {{ detail.challan_number }} · sent {{ detail.dispatched_at }} by {{ detail.dispatched_by }}<span *ngIf="detail.received_at"> · received {{ detail.received_at }}</span></p>
+      <table><thead><tr><th>Part</th><th>Serial</th><th>Condition</th><th>Sent</th><th>Received</th></tr></thead>
+        <tbody><tr *ngFor="let l of detail.lines"><td>{{ l.part_code }}</td><td>{{ l.serial_no }}</td><td>{{ l.stock_status }}</td><td>{{ +l.qty }}</td>
+          <td><input *ngIf="canReceive(detail)" type="number" min="0" [max]="l.qty" [(ngModel)]="recv[l.id]" style="width:70px" /><span *ngIf="!canReceive(detail)">{{ l.received_qty ?? '—' }}</span></td></tr></tbody></table>
+      <div class="row gap" *ngIf="canReceive(detail)">
+        <label>Remarks (if anything is short)<input [(ngModel)]="detail.receive_note" /></label>
+        <button class="primary" (click)="receive()" [disabled]="busy">Confirm receipt</button>
+      </div>
+      <!-- Phase 15.5 – delivery challan / invoice PDFs made in SAP -->
+      <div class="sap-files">
+        <b>SAP documents</b>
+        <span *ngIf="!sapFiles.length" class="sub"> – none yet (SAP sends the delivery challan / invoice PDF here)</span>
+        <div *ngFor="let f of sapFiles"><button class="link" (click)="openSapFile(f)">{{ f.file_name }}</button> <small>{{ f.uploaded_by }} · {{ f.uploaded_at }}</small></div>
+        <div class="row gap wrap" *ngIf="isStoreHead">
+          <select [(ngModel)]="sapKind" style="width:auto"><option *ngFor="let k of lov.items('SAP_INBOUND_KIND')" [value]="k.code">{{ k.label }}</option></select>
+          <label class="sub">Attach PDF from SAP <input type="file" accept="application/pdf" (change)="attachSapFile($event)" /></label>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- GRN -->
+  <ng-container *ngIf="tab === 'grn'">
+    <div class="row gap"><button class="primary" (click)="newGrn()">+ New GRN</button></div>
+    <div class="card detail" *ngIf="form?.kind === 'grn'">
+      <div class="row between"><h3>Goods received (GRN)</h3><button class="link" (click)="form = null">Close</button></div>
+      <div class="row gap wrap">
+        <label>Store *<select [(ngModel)]="form.location_id"><option *ngFor="let p of storePlaces" [value]="p.id">{{ p.name }}</option></select></label>
+        <label>Received from *<input [(ngModel)]="form.received_from" /></label>
+        <label>Reference (STO / invoice / delivery no.) *<input [(ngModel)]="form.reference_document" /></label>
+        <label>Against request id<input [(ngModel)]="form.request_id" style="width:90px" /></label>
+      </div>
+      <table><thead><tr><th>Part code</th><th>Qty</th><th>Serial nos.</th></tr></thead>
+        <tbody><tr *ngFor="let l of form.lines"><td><input [(ngModel)]="l.part_code" /></td><td><input type="number" min="1" [(ngModel)]="l.qty" style="width:80px" /></td><td><input [(ngModel)]="l.serials" placeholder="for serial items" /></td></tr></tbody></table>
+      <button (click)="addLine()">+ Add part</button> <button class="primary" (click)="saveGrn()" [disabled]="busy">Save GRN</button>
+    </div>
+    <div class="card" *ngIf="!form">
+      <table *ngIf="rows.length"><thead><tr><th>GRN</th><th>Store</th><th>From</th><th>Reference</th><th>Request</th><th>Qty</th></tr></thead>
+        <tbody><tr *ngFor="let g of rows"><td>{{ g.grn_number }}<br /><small>{{ g.created_at }}</small></td><td>{{ g.place_name }}</td><td>{{ g.received_from }}</td><td>{{ g.reference_document }}</td><td>{{ g.request_number || '—' }}</td><td>{{ +g.total_qty }}</td></tr></tbody></table>
+      <p *ngIf="!rows.length" class="hint">No GRNs.</p>
+    </div>
+  </ng-container>
+
+  <!-- adjustment -->
+  <div class="card detail" *ngIf="form?.kind === 'adj'">
+    <div class="row between"><h3>Opening stock / adjustment</h3><button class="link" (click)="form = null">Close</button></div>
+    <div class="row gap wrap">
+      <label>Place *<select [(ngModel)]="form.location_id"><option *ngFor="let p of allPlaces" [value]="p.id">{{ p.name }}</option></select></label>
+      <label>Part code *<input [(ngModel)]="form.part_code" /></label>
+      <label>Qty (+ add, − remove) *<input type="number" [(ngModel)]="form.qty" style="width:90px" /></label>
+      <label>Condition<select [(ngModel)]="form.stock_status"><option *ngFor="let s of lov.items('STOCK_STATUS')" [value]="s.code">{{ s.label }}</option></select></label>
+      <label>Serial nos.<input [(ngModel)]="form.serials" /></label>
+      <label class="chk"><input type="checkbox" [(ngModel)]="form.opening" /> Opening stock</label>
+    </div>
+    <label class="actbox">Reason *<input [(ngModel)]="form.reason" /></label>
+    <button class="primary" (click)="saveAdjust()" [disabled]="busy">Save</button>
+  </div>
+
+  <!-- MSL / HSL -->
+  <div class="card" *ngIf="tab === 'levels'">
+    <p class="hint">When stock + on the way + already asked falls below MSL, the system raises a request up to HSL (weekly). Urgent needs: raise a request by hand.</p>
+    <div class="row gap"><button (click)="newLevel()" [disabled]="!placeId">+ Add part</button><button (click)="runMsl()">Check all places now</button></div>
+    <table *ngIf="rows.length"><thead><tr><th>Part code</th><th>On hand</th><th>MSL</th><th>HSL</th><th>Active</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let l of rows"><td><input *ngIf="l.isNew" [(ngModel)]="l.part_code" /><span *ngIf="!l.isNew">{{ l.part_code }}</span></td><td>{{ l.on_hand ?? '—' }}</td>
+        <td><input type="number" min="0" [(ngModel)]="l.msl" style="width:70px" /></td><td><input type="number" min="1" [(ngModel)]="l.hsl" style="width:70px" /></td>
+        <td><input type="checkbox" [checked]="l.is_active !== 0" (change)="l.is_active = l.is_active === 0 ? 1 : 0" /></td><td><button (click)="saveLevel(l)">Save</button></td></tr></tbody></table>
+  </div>
+
+  <!-- stock places -->
+  <ng-container *ngIf="tab === 'places'">
+    <div class="row gap"><button class="primary" (click)="newPlace()">+ New stock place</button></div>
+    <div class="card detail" *ngIf="form?.kind === 'place'">
+      <div class="row gap wrap">
+        <label>Kind *<select [(ngModel)]="form.type_code"><option *ngFor="let t of lov.items('STOCK_PLACE_TYPE')" [value]="t.code">{{ t.label }}</option></select></label>
+        <label>Name *<input [(ngModel)]="form.name" /></label>
+        <label>Circle id<input [(ngModel)]="form.circle_id" style="width:80px" /></label>
+        <label>Owner user id<input [(ngModel)]="form.owner_user_id" style="width:80px" /></label>
+        <label>Gets stock from<select [(ngModel)]="form.supplier_location_id"><option value="">Default</option><option *ngFor="let p of allPlaces" [value]="p.id">{{ p.name }}</option></select></label>
+        <label>Address (on challan)<input [(ngModel)]="form.address" /></label>
+        <label>SAP plant<input [(ngModel)]="form.sap_plant" style="width:90px" /></label>
+        <label>SAP storage location<input [(ngModel)]="form.sap_storage_location" style="width:90px" /></label>
+      </div>
+      <button class="primary" (click)="savePlace()" [disabled]="busy">Save</button> <button (click)="form = null">Cancel</button>
+    </div>
+    <div class="card"><table><thead><tr><th>Name</th><th>Kind</th><th>Circle</th><th>Owner</th><th>Gets stock from</th><th>SAP plant / storage</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let p of allPlaces"><td>{{ p.name }}</td><td>{{ p.location_type }}</td><td>{{ p.circle_name }}</td><td>{{ p.owner_name }}</td><td>{{ p.supplier_name || 'default' }}</td><td>{{ p.sap_plant ? p.sap_plant + (p.sap_storage_location ? ' / ' + p.sap_storage_location : '') : '—' }}</td><td><button (click)="editPlace(p)">Change</button></td></tr></tbody></table></div>
+  </ng-container>
+
+  <!-- movements -->
+  <div class="card" *ngIf="tab === 'moves'">
+    <table *ngIf="rows.length"><thead><tr><th>When</th><th>Movement</th><th>Part</th><th>Serial</th><th>Qty</th><th>Condition</th><th>From → To</th><th>Reference</th><th>Case</th></tr></thead>
+      <tbody><tr *ngFor="let m of rows"><td>{{ m.transaction_at }}</td><td>{{ m.transaction_type }}</td><td>{{ m.part_code }}</td><td>{{ m.serial_no }}</td><td>{{ +m.quantity }}</td><td>{{ m.stock_status }}</td>
+        <td>{{ m.from_name || '—' }} → {{ m.to_name || '—' }}</td><td>{{ m.reference_document }}</td><td>{{ m.case_number }}</td></tr></tbody></table>
+    <p *ngIf="!rows.length" class="hint">No movements.</p>
+  </div>
+
+  <!-- part code changes -->
+  <div class="card" *ngIf="tab === 'pcr'">
+    <p class="hint">Raised when the part fitted has a different part code from the faulty part taken out. Main Store approves in My Approvals.</p>
+    <table *ngIf="rows.length"><thead><tr><th>Ref</th><th>Visit</th><th>Used</th><th>Faulty taken out</th><th>Price difference</th><th>Engineer</th><th>Status</th></tr></thead>
+      <tbody><tr *ngFor="let c of rows"><td>{{ c.ref_id }}</td><td>{{ c.service_appointment }}</td><td>{{ c.consumed_partcode }} {{ c.consumed_sl_no }}</td><td>{{ c.faulty_partcode }} {{ c.faulty_sl_no }}</td>
+        <td>{{ c.price_difference }}</td><td>{{ c.engineer }}</td><td><span class="pill">{{ c.status }}</span></td></tr></tbody></table>
+    <p *ngIf="!rows.length" class="hint">None.</p>
+  </div>
+</section>

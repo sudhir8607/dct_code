@@ -1,0 +1,150 @@
+<div class="tabs-bar" *ngIf="!editing">
+  <button class="tab-btn" [class.active]="activeTab === 'execute'" type="button" (click)="activeTab = 'execute'">
+    Execute Report
+  </button>
+  <button class="tab-btn" [class.active]="activeTab === 'download'" type="button" (click)="activeTab = 'download'">
+    Download Report
+  </button>
+</div>
+
+<div class="toolbar" *ngIf="!editing">
+  <input [(ngModel)]="filters.report_name" placeholder="Report Name" (keyup.enter)="onSearch()">
+  <input [(ngModel)]="filters.description" placeholder="Description" (keyup.enter)="onSearch()">
+  <button class="secondary" type="button" (click)="onSearch()">Search</button>
+  <button class="secondary" type="button" *ngIf="filters.report_name || filters.description" (click)="onReset()">Reset</button>
+  <button data-perm="create" type="button" (click)="newRecord()">＋ New Report</button>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing && activeTab === 'execute'">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 60px;">S.No</th>
+          <th>Report Name</th>
+          <th>Description</th>
+          <th>Execute</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+          <td>{{ row.report_name }}</td>
+          <td>{{ row.description }}</td>
+          <td>
+            <button class="link" type="button" (click)="openExecuteModal(row)">Execute</button>
+          </td>
+          <td><button data-perm="edit" class="link" type="button" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="5" class="empty">
+            No reports found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="!editing && activeTab === 'download'">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 60px;">S.No</th>
+          <th>Report Name</th>
+          <th>Description</th>
+          <th>Last Executed</th>
+          <th>Download</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of filteredRows; let i = index">
+          <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+          <td>{{ row.report_name }}</td>
+          <td>{{ row.description }}</td>
+          <td>{{ row.last_executed_at ? (row.last_executed_at | date:'dd-MM-yyyy HH:mm') : 'Not executed yet' }}</td>
+          <td>
+            <a *ngIf="row.download_url" [href]="row.download_url" target="_blank" rel="noopener">Download</a>
+            <span class="muted" *ngIf="!row.download_url">Pending</span>
+          </td>
+        </tr>
+        <tr *ngIf="!filteredRows.length">
+          <td colspan="5" class="empty">
+            No executed reports found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Report</h3>
+      <p class="muted">Configure report name, description, and query key.</p>
+    </div>
+    <button class="secondary" type="button" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Report Details</div>
+
+    <label>
+      <span><em>*</em> Report Name</span>
+      <input formControlName="report_name" type="text">
+    </label>
+
+    <label>
+      <span>Query Key</span>
+      <input formControlName="query_key" type="text" placeholder="e.g. faulty_material_report">
+    </label>
+
+    <label class="full-span">
+      <span>Description</span>
+      <textarea formControlName="description" rows="3"></textarea>
+    </label>
+
+    <div class="formactions">
+      <button class="secondary" type="button" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Save Report' }}</button>
+    </div>
+  </form>
+</div>
+
+<!-- Execute Report Modal -->
+<div class="modal-backdrop" *ngIf="executeModalOpen">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h4>Execute Report: {{ selectedReport?.report_name }}</h4>
+      <button class="secondary" type="button" (click)="executeModalOpen = false">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted" *ngIf="selectedReport?.description">{{ selectedReport.description }}</p>
+      <div class="modal-grid">
+        <label>
+          <span>From Date</span>
+          <input type="date" [(ngModel)]="executeFromDate">
+        </label>
+        <label>
+          <span>To Date</span>
+          <input type="date" [(ngModel)]="executeToDate">
+        </label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="secondary" type="button" (click)="executeModalOpen = false">Cancel</button>
+      <button type="button" (click)="fetchReport()">Fetch Report</button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,126 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="icon-badge">UP</div>
+      <div>
+        <h2>User profile</h2>
+        <p class="subtitle">Manage user profiles and access roles</p>
+      </div>
+    </div>
+    <div class="header-actions" *ngIf="!editing && !permProfile">
+      <button data-perm="create" type="button" class="btn-primary" (click)="openNew()">+ New Profile</button>
+    </div>
+  </div>
+
+  <div class="error-banner" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="!editing && !permProfile">
+    <div class="filter-bar">
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="onSearch()"
+        placeholder="Search profile name or description..."
+        class="filter-input"
+      />
+      <button type="button" class="btn-secondary" (click)="onSearch()">Search</button>
+      <button type="button" class="btn-ghost" (click)="onReset()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>Profile Name</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="3" class="empty-cell">Loading...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="3" class="empty-cell">No profiles found.</td>
+          </tr>
+          <tr *ngFor="let row of rows; let i = index">
+            <td>{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
+            <td>{{ row.name }}</td>
+            <td class="actions-col">
+              <button data-perm="edit" type="button" class="btn-link" (click)="openEdit(row)">Edit</button>
+              <button data-perm="edit" type="button" class="btn-link" (click)="openPermissions(row)">Permissions</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <engage-pagination
+      [pagination]="pagination"
+      (pageChange)="onPageChange($event)"
+      (limitChange)="onLimitChange($event)"
+    ></engage-pagination>
+  </ng-container>
+
+  <form class="form-panel" *ngIf="editing" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ selectedId ? 'Edit Profile' : 'New Profile' }}</h3>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Profile Name <span class="req">*</span></label>
+        <input type="text" formControlName="name" placeholder="e.g. Admin Profile" />
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+
+  <div class="perm-panel" *ngIf="permProfile">
+    <div class="perm-head">
+      <h3>Permissions: {{ permProfile.name }}</h3>
+      <div class="perm-actions">
+        <button type="button" class="btn-ghost" (click)="closePermissions()">Back</button>
+        <button type="button" class="btn-primary" (click)="savePermissions()" [disabled]="permSaving">{{ permSaving ? 'Saving...' : 'Save permissions' }}</button>
+      </div>
+    </div>
+    <div class="perm-ok" *ngIf="permMessage">{{ permMessage }}</div>
+
+    <label class="perm-admin">
+      <input type="checkbox" [(ngModel)]="permIsAdmin" />
+      Full access (administrator) – can open and change everything, including users and permissions
+    </label>
+
+    <ng-container *ngIf="!permIsAdmin">
+      <input class="filter-input perm-filter" [(ngModel)]="permFilter" placeholder="Filter screens..." />
+      <div class="table-wrap">
+        <table class="data-table perm-table">
+          <thead>
+            <tr>
+              <th>Screen</th>
+              <th>Menu<br /><small><a (click)="setColumn('menu', true)">all</a> · <a (click)="setColumn('menu', false)">none</a></small></th>
+              <th>View<br /><small><a (click)="setColumn('view', true)">all</a> · <a (click)="setColumn('view', false)">none</a></small></th>
+              <th>View All<br /><small><a (click)="setColumn('viewAll', true)">all</a> · <a (click)="setColumn('viewAll', false)">none</a></small></th>
+              <th>Create<br /><small><a (click)="setColumn('create', true)">all</a> · <a (click)="setColumn('create', false)">none</a></small></th>
+              <th>Edit<br /><small><a (click)="setColumn('edit', true)">all</a> · <a (click)="setColumn('edit', false)">none</a></small></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of visiblePermRows">
+              <td>{{ r.label }}</td>
+              <td><input type="checkbox" [(ngModel)]="r.menu" (ngModelChange)="onPermChange(r, 'menu')" [attr.aria-label]="r.label + ' menu'" /></td>
+              <td><input type="checkbox" [(ngModel)]="r.view" (ngModelChange)="onPermChange(r, 'view')" [attr.aria-label]="r.label + ' view'" /></td>
+              <td><input type="checkbox" [(ngModel)]="r.viewAll" (ngModelChange)="onPermChange(r, 'viewAll')" [attr.aria-label]="r.label + ' view all'" /></td>
+              <td><input type="checkbox" [(ngModel)]="r.create" (ngModelChange)="onPermChange(r, 'create')" [attr.aria-label]="r.label + ' create'" /></td>
+              <td><input type="checkbox" [(ngModel)]="r.edit" (ngModelChange)="onPermChange(r, 'edit')" [attr.aria-label]="r.label + ' edit'" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+  </div>
+</div>

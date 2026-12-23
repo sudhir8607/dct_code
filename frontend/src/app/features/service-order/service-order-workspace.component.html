@@ -1,0 +1,135 @@
+<div class="workspace-card">
+  <div class="workspace-header">
+    <div class="header-left">
+      <div class="title-row">
+        <span class="title-icon">SO</span>
+        <div>
+          <h2>Service Order</h2>
+          <p class="subtitle">All Service Orders</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button data-perm="create" type="button" class="btn-primary" (click)="openCreateModal()">+ New Service Order</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <input
+      type="text"
+      [(ngModel)]="filterSoManualId"
+      (keyup.enter)="onSearch()"
+      placeholder="SO ManualId"
+    />
+    <input
+      type="text"
+      [(ngModel)]="filterWarehouse"
+      (keyup.enter)="onSearch()"
+      placeholder="Warehouse"
+    />
+    <input
+      type="text"
+      [(ngModel)]="filterRepairLocation"
+      (keyup.enter)="onSearch()"
+      placeholder="Repair Location"
+    />
+    <button type="button" class="btn-primary" (click)="onSearch()">Search</button>
+    <button type="button" class="btn-secondary" (click)="onReset()">Reset</button>
+  </div>
+
+  @if (error) {
+    <div class="alert alert-error">{{ error }}</div>
+  }
+  @if (success) {
+    <div class="alert alert-success">{{ success }}</div>
+  }
+
+  <div class="table-wrapper">
+    @if (loading) {
+      <div class="loading-state">Loading service orders...</div>
+    } @else if (rows.length === 0) {
+      <div class="empty-state">Data Not Found</div>
+    } @else {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>S.No.</th>
+            <th>Service Order Number</th>
+            <th>Repair Center</th>
+            <th>Warehouse</th>
+            <th>Total Item</th>
+            <th>Last Modified</th>
+            <th>Last Modified By</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.id; let i = $index) {
+            <tr>
+              <td>{{ (page - 1) * limit + i + 1 }}</td>
+              <td>{{ row.service_order_number }}</td>
+              <td>{{ row.repair_center }}</td>
+              <td>{{ row.warehouse }}</td>
+              <td>{{ row.total_item ?? 0 }}</td>
+              <td>{{ row.updated_at ? (row.updated_at | date:'dd-MM-yyyy HH:mm:ss') : '-' }}</td>
+              <td>{{ row.last_modified_by || '-' }}</td>
+              <td>
+                <button data-perm="edit" type="button" class="btn-link" (click)="openEditModal(row)">Edit</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+@if (showModal) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-dialog" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ editingId ? 'Edit Service Order' : 'New Service Order' }}</h3>
+        <button type="button" class="close-btn" (click)="closeModal()">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Service Order Number *</label>
+            <input type="text" [(ngModel)]="form.service_order_number" placeholder="Enter SO number" />
+          </div>
+          <div class="form-group">
+            <label>Total Item</label>
+            <input type="number" [(ngModel)]="form.total_item" />
+          </div>
+          <div class="form-group">
+            <label>Repair Center *</label>
+            <input type="text" [(ngModel)]="form.repair_center" placeholder="Enter repair center" />
+          </div>
+          <div class="form-group">
+            <label>Warehouse *</label>
+            <input type="text" [(ngModel)]="form.warehouse" placeholder="Enter warehouse" />
+          </div>
+          <div class="form-group full-width">
+            <label>Last Modified By</label>
+            <input type="text" [(ngModel)]="form.last_modified_by" placeholder="Enter user name" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="closeModal()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="saving" (click)="saveRecord()">
+          {{ saving ? 'Saving...' : (editingId ? 'Update' : 'Save') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,14 @@
+<p class="muted">Good day, {{ auth.me()?.name }} · {{ auth.me()?.profileName }} · Showing: {{ scope || '…' }}</p>
+<div class="notice error" *ngIf="error">{{ error }}</div>
+<p class="muted" *ngIf="loading">Loading…</p>
+<div class="actions" *ngIf="actions.length"><a class="act" *ngFor="let a of actions" [routerLink]="a.link">{{ a.label }}</a></div>
+
+<section class="group" *ngFor="let g of groups">
+  <h3>{{ g.name }}</h3>
+  <div class="tiles">
+    <a class="tile" *ngFor="let t of g.tiles" [routerLink]="t.link || null" [class.warn]="t.tone === 'warn' && t.value != 0" [class.bad]="t.tone === 'bad' && t.value != 0" [class.good]="t.tone === 'good'" [class.nolink]="!t.link">
+      <small>{{ t.label }}</small>
+      <strong>{{ t.value }}</strong>
+    </a>
+  </div>
+</section>

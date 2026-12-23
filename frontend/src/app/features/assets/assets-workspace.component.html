@@ -1,0 +1,139 @@
+<div class="toolbar">
+  <input [(ngModel)]="search" placeholder="Search assets by serial, part code, account, site, or status" (keyup.enter)="onSearch()">
+  <button class="secondary" (click)="onSearch()">Search</button>
+  <button class="secondary" *ngIf="search" (click)="onReset()">Reset</button>
+  <button data-perm="create" (click)="newRecord()">＋ New Asset</button>
+</div>
+
+<div class="notice" *ngIf="message">{{ message }}</div>
+<div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+<div class="panel" *ngIf="!editing">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th *ngFor="let c of columns">{{ c.label }}</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows">
+          <td *ngFor="let c of columns">{{ display(row, c.key) }}</td>
+          <td><button data-perm="edit" class="link" (click)="editRecord(row)">Edit</button></td>
+        </tr>
+        <tr *ngIf="!rows.length">
+          <td [attr.colspan]="columns.length + 1" class="empty">
+            No assets found. Create the first asset.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <engage-pagination
+    [pagination]="pagination"
+    (pageChange)="onPageChange($event)"
+    (limitChange)="onLimitChange($event)"
+  ></engage-pagination>
+</div>
+
+<div class="panel" *ngIf="editing">
+  <div class="formhead">
+    <div>
+      <h3>{{ editingId ? 'Edit' : 'New' }} Asset</h3>
+      <p class="muted">Enter asset and warranty details.</p>
+    </div>
+    <button class="secondary" (click)="editing = false">Close</button>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="section-bar">Asset Information</div>
+
+    <label>
+      <span><em>*</em> Serial Number</span>
+      <input formControlName="serial_no" type="text" [readonly]="!!editingId" [class.readonly-input]="!!editingId">
+    </label>
+
+    <div class="field-wrap">
+      <label>
+        <span><em>*</em> Part Code</span>
+        <select formControlName="part_code_id">
+          <option value="">--Select Part Code--</option>
+          <option *ngFor="let p of products" [value]="p.id">{{ p.part_code }}</option>
+        </select>
+      </label>
+      <small class="hint" *ngIf="selectedProductDescription">
+        Product Description: {{ selectedProductDescription }}
+      </small>
+    </div>
+
+    <label>
+      <span><em>*</em> Account</span>
+      <select formControlName="account_id">
+        <option value="">--Select Account--</option>
+        <option *ngFor="let a of accounts" [value]="a.id">{{ a.account_name }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Primary Account</span>
+      <select formControlName="primary_account_id">
+        <option value="">--Select Primary Account--</option>
+        <option *ngFor="let a of accounts" [value]="a.id">{{ a.account_name }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Site</span>
+      <select formControlName="site_id">
+        <option value="">--Select Site--</option>
+        <option *ngFor="let s of sites" [value]="s.id">{{ s.site_name }} ({{ s.site_id }})</option>
+      </select>
+    </label>
+
+    <label>
+      <span><em>*</em> Status</span>
+      <select formControlName="status">
+        <option value="">--Select Status--</option>
+        <option *ngFor="let st of statuses" [value]="st">{{ st }}</option>
+      </select>
+    </label>
+
+    <label class="full-span">
+      <span>Remarks</span>
+      <textarea formControlName="remark" rows="2"></textarea>
+    </label>
+
+    <div class="section-bar">Warranty Details</div>
+
+    <label>
+      <span>Delivery Date</span>
+      <input formControlName="purchase_date" type="date">
+    </label>
+
+    <label>
+      <span>Install Date</span>
+      <input formControlName="install_date" type="date">
+    </label>
+
+    <label>
+      <span>Warranty from DOD (months)</span>
+      <input formControlName="warranty_from_dod_months" type="number">
+    </label>
+
+    <label>
+      <span>Warranty from Installation (months)</span>
+      <input formControlName="warranty_from_install_months" type="number">
+    </label>
+
+    <label *ngIf="editingId">
+      <span>Warranty Expiry Date</span>
+      <input formControlName="warranty_expiry_date" type="date" readonly class="readonly-input">
+    </label>
+
+    <div class="formactions">
+      <button type="button" class="secondary" (click)="editing = false">Cancel</button>
+      <button type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+    </div>
+  </form>
+</div>
